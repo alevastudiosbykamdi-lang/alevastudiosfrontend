@@ -58,6 +58,15 @@ const InspirationStep = ({
                 <p className="font-['Outfit'] text-[10px] font-medium uppercase tracking-[0.12em] text-white">
                   {mood.name}
                 </p>
+
+             {mood.additionalPrice != null &&
+  Number(mood.additionalPrice) > 0 && (
+    <div className="absolute left-3 top-3 z-10 rounded-full bg-[#F7F0E8] px-3 py-2 shadow-md">
+      <p className="font-['Outfit'] text-[11px] font-semibold tracking-wide text-[#2C2825]">
+        +₦{Number(mood.additionalPrice).toLocaleString("en-NG")}
+      </p>
+    </div>
+  )}
               </div>
 
               {isSelected && (

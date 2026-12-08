@@ -4,7 +4,7 @@ import {
   PopoverTrigger,
 } from "@/src/components/ui/popover";
 import { CircleUser, LogIn, RotateCcwClock, ShoppingBag, User, UserPen } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import LoginModal from "./modals/LoginModal";
@@ -23,6 +23,15 @@ const UserPop = ({ scrolled }: isScrolled) => {
   const [loggingOut, setLoggingOut] = useState(false);
   const queryClient = useQueryClient();
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("auth") !== "login") return;
+    setOpenCheckoutModal(true);
+    params.delete("auth");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  }, []);
+
   const { data, isLoading } = useGetAuth(authenticated);
 
   //   const handleLogin = async () => {
@@ -36,7 +45,7 @@ const UserPop = ({ scrolled }: isScrolled) => {
     try {
       await logoutSession();
       queryClient.clear();
-      window.location.href = "/";
+      window.location.href = "/?auth=login";
     } catch {
       toast.error("We couldn't sign you out. Please check your connection and try again.");
       setLoggingOut(false);

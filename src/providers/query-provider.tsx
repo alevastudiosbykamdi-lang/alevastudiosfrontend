@@ -37,7 +37,7 @@ export function QueryProvider({ children }: QueryProviderProps) {
     const handleAuthChange = () => {
       setIsAuthenticated(Boolean(authStorage.getToken()));
       setUser(authStorage.getUser());
-      if (authStorage.getToken()) setIsInitializing(false);
+      setIsInitializing(false);
     };
     const clearAuthQueries = () => queryClient.clear();
     window.addEventListener("auth-logout", clearAuthQueries);
@@ -46,17 +46,14 @@ export function QueryProvider({ children }: QueryProviderProps) {
       if (active) {
         setIsAuthenticated(Boolean(authStorage.getToken()));
         setUser(authStorage.getUser());
-        if (!authStorage.hasTransientRefreshFailure()) setIsInitializing(false);
+        setIsInitializing(false);
       }
     });
-    const handleOnline = () => initialize();
-    window.addEventListener("online", handleOnline);
     initialize();
     return () => {
       active = false;
       window.removeEventListener("auth-logout", clearAuthQueries);
       window.removeEventListener("auth-change", handleAuthChange);
-      window.removeEventListener("online", handleOnline);
     };
   }, []);
 

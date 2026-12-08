@@ -62,12 +62,12 @@ interface PhotoGalleriesProps {
               className="group overflow-hidden rounded-2xl border border-[#eee7df] bg-white transition hover:-translate-y-1 hover:shadow-md"
             >
               <div className="relative h-56 overflow-hidden bg-[#f5eee8]">
-                {gallery.originalPhotos?.[0]?.imageUrl ? (
-                  <img
-                    src={gallery.originalPhotos[0].imageUrl}
-                    alt={gallery.title || "Gallery photograph"}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
+               {gallery.originalPreview?.imageUrl ? (
+  <img
+    src={gallery.originalPreview.imageUrl}
+    alt={gallery.title || "Gallery photograph"}
+    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+  />
                 ) : (
                   <div className="flex h-full items-center justify-center text-[#9b654b]">
                     <Camera size={30} strokeWidth={1.5} />

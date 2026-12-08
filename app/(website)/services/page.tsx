@@ -1,7 +1,7 @@
-import ServicesPage from "@/src/views/services/Index"
+import ServicePage from '@/src/views/services/Service'
 
 const page = () => {
-  return <ServicesPage/>
+  return <ServicePage/>
 }
 
 export default page

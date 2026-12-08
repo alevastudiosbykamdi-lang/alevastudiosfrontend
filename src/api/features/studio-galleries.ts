@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost, apiPut } from "../requests/auth";
+import { useAuth } from "@/src/providers/query-provider";
 
 export interface StudioGallerySummary {
   id: string;
@@ -21,6 +22,12 @@ export interface StudioGallerySummary {
   updatedAt: string;
   originalPhotoCount: number;
   editedPhotoCount: number;
+  originalPreview: {
+    imageUrl: string;
+  } | null;
+  editedPreview: {
+    imageUrl: string;
+  } | null;
 }
 
 export interface StudioGalleryPhoto {
@@ -87,18 +94,23 @@ export const submitStudioGallerySelections = (id: string) =>
   apiPost<StudioGallery>(
     `/api/studio/galleries/${id}/selections/submit`,
   );
-export const useStudioGalleries = () =>
-  useQuery({
+export const useStudioGalleries = () => {
+  const { isAuthenticated, isInitializing } = useAuth();
+  return useQuery({
     queryKey: ["studio-galleries"],
     queryFn: getStudioGalleries,
+    enabled: !isInitializing && isAuthenticated,
   });
+};
 
-export const useStudioGallery = (id: string) =>
-  useQuery({
+export const useStudioGallery = (id: string) => {
+  const { isAuthenticated, isInitializing } = useAuth();
+  return useQuery({
     queryKey: ["studio-gallery", id],
     queryFn: () => getStudioGalleryById(id),
-    enabled: !!id,
+    enabled: !!id && !isInitializing && isAuthenticated,
   });
+};
 
 export const useSaveStudioGallerySelections = (id: string) => {
   const queryClient = useQueryClient();

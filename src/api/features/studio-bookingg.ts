@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiGet, apiPatch, apiPost } from "../requests/auth";
+import { useAuth } from "@/src/providers/query-provider";
 
 // ─── Types ─────────────────────────────────────────────
 
@@ -309,30 +310,41 @@ const errorMessage = (error: unknown) =>
 
 // ─── Queries ─────────────────────────────────────────────
 
-export const useAdminStudioBookings = (filters?: StudioBookingFilters) =>
-  useQuery({
+export const useAdminStudioBookings = (filters?: StudioBookingFilters) => {
+  const { isAuthenticated, isInitializing } = useAuth();
+  return useQuery({
     queryKey: [...STUDIO_BOOKINGS_KEY, filters],
     queryFn: () => getAdminStudioBookings(filters),
+    enabled: !isInitializing && isAuthenticated,
   });
+};
 
-export const useAdminStudioBooking = (id: string) =>
-  useQuery({
+export const useAdminStudioBooking = (id: string) => {
+  const { isAuthenticated, isInitializing } = useAuth();
+  return useQuery({
     queryKey: [...STUDIO_BOOKINGS_KEY, id],
     queryFn: () => getAdminStudioBookingById(id),
-    enabled: !!id,
+    enabled: !!id && !isInitializing && isAuthenticated,
   });
+};
 
-export const useStudioCalendarStatus = () =>
-  useQuery({
+export const useStudioCalendarStatus = () => {
+  const { isAuthenticated, isInitializing } = useAuth();
+  return useQuery({
     queryKey: STUDIO_CALENDAR_KEY,
     queryFn: getStudioCalendarStatus,
+    enabled: !isInitializing && isAuthenticated,
   });
+};
 
-export const useFailedStudioIntegrations = () =>
-  useQuery({
+export const useFailedStudioIntegrations = () => {
+  const { isAuthenticated, isInitializing } = useAuth();
+  return useQuery({
     queryKey: STUDIO_FAILED_INTEGRATIONS_KEY,
     queryFn: getFailedStudioIntegrations,
+    enabled: !isInitializing && isAuthenticated,
   });
+};
 
 // ─── Mutations ───────────────────────────────────────────
 

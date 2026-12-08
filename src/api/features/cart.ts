@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { publicApiPost } from "../requests/public";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../requests/auth";
 import { Favorite } from "@/src/types/Index";
+import { useAuth } from "@/src/providers/query-provider";
 
 // ======================================================
 // TYPES
@@ -234,9 +235,11 @@ export const getFavorites = () => {
   return apiGet<Favorite[]>("/api/favorites");
 };
 export const useFavorites = () => {
+  const { isAuthenticated, isInitializing } = useAuth();
   return useQuery({
     queryKey: ["favorites"],
     queryFn: getFavorites,
+    enabled: !isInitializing && isAuthenticated,
   });
 };
 

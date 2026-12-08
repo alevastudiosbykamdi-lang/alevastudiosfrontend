@@ -73,6 +73,7 @@ import { apiClient } from "@/lib/api-client";
 import { apiGet, apiPost, apiDelete, apiPatch, apiPut } from "../requests/auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authStorage } from "@/lib/auth-storage";
+import { useAuth } from "@/src/providers/query-provider";
 
 type LoginPayload = {
   email: string;
@@ -80,43 +81,18 @@ type LoginPayload = {
   fullName?: string;
 };
 
+export type AuthSession = {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: string;
+  user: Profile;
+};
+
 export type LoginResponse = {
   success: boolean;
   message: string;
-  data: {
-    accessToken: string;
-    tokenType: string;
-    expiresIn: string;
-    user: {
-      id: string;
-      email: string;
-      fullName: string;
-      phone: string | null;
-      avatarUrl: string | null;
-      role: string;
-      isActive: boolean;
-    };
-  };
+  data: AuthSession;
 };
-interface VerifyCodeResponse {
-  success: boolean;
-  message: string;
-  accessToken: string;
-  data: {
-    accessToken: string;
-    expiresIn: string;
-    tokenType: string;
-    user: {
-      id: string;
-      email: string;
-      fullName: string;
-      avatarUrl: string | null;
-      isActive: boolean;
-      phone: string | null;
-      role: string;
-    };
-  };
-}
 
 export interface Profile {
   id: string;
@@ -156,7 +132,7 @@ export const requestCode = (payload: { email: string }) => {
 };
 
 export const verifyCode = (payload: { email: string; code: string }) => {
-  return apiPost<VerifyCodeResponse["data"]>("/api/auth/verify-code", payload).then((session) => {
+  return apiPost<AuthSession>("/api/auth/verify-code", payload).then((session) => {
     authStorage.setToken(session.accessToken, session.user);
     return session;
   });
@@ -167,10 +143,11 @@ export const getAuth = () => {
 };
 
 export const useGetAuth = (enabled: boolean = true) => {
+  const { isAuthenticated, isInitializing } = useAuth();
   return useQuery({
     queryKey: ["auth-me"],
     queryFn: getAuth,
-    enabled,
+    enabled: enabled && !isInitializing && isAuthenticated,
   });
 };
 export const updateProfile = (payload: UpdateProfilePayload) => {

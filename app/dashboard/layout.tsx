@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/src/providers/query-provider";
 import {
   Menu,
   X,
@@ -48,11 +50,21 @@ export default function DashboardLayout({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { isAuthenticated, isInitializing } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!isInitializing && !isAuthenticated) router.replace("/?auth=login");
+  }, [isAuthenticated, isInitializing, router]);
+
+  if (isInitializing || !isAuthenticated) {
+    return <div className="min-h-screen bg-[#f7f0e8]" aria-busy="true" />;
+  }
 
   return (
     <div className="min-h-screen bg-[#f7f0e8] text-[#2c2825]">

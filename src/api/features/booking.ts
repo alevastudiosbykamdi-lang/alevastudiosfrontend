@@ -1,6 +1,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { apiGet, apiPost, apiPatch } from "../requests/auth";
+import { useAuth } from "@/src/providers/query-provider";
 
 export interface StudioBookingPayload {
   serviceId: string;
@@ -96,8 +97,11 @@ export const submitStudioPaymentProof = (
 export const getStudioBookings = () =>
   apiGet<StudioBooking[]>("/api/studio/bookings");
 
-export const useStudioBookings = () =>
-  useQuery({
+export const useStudioBookings = () => {
+  const { isAuthenticated, isInitializing } = useAuth();
+  return useQuery({
     queryKey: ["studio-bookings"],
     queryFn: getStudioBookings,
+    enabled: !isInitializing && isAuthenticated,
   });
+};

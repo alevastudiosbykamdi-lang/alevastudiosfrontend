@@ -1,37 +1,42 @@
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 import { trackedFetch } from "@/lib/network-status";
-import { authStorage, isAuthSessionEndpoint, refreshSession } from "@/lib/auth-storage";
-
-type RequestOptions = RequestInit & {
-  accessToken?: string;
-};
+import {
+  authStorage,
+  clearSessionAndRedirectToLogin,
+  getRequestToken,
+  isAuthSessionEndpoint,
+  isProtectedApiRequest,
+} from "@/lib/auth-storage";
 
 export async function apiClient<T>(
   endpoint: string,
-  options: RequestOptions = {},
+  options: RequestInit = {},
 ): Promise<T> {
-  const { accessToken, headers, ...requestOptions } = options;
+  const { headers, ...requestOptions } = options;
 
-  const send = (token: string | null) => trackedFetch(`${API_URL}${endpoint}`, {
+  const token = await getRequestToken(endpoint, requestOptions.method);
+  const send = (requestToken: string | null) => trackedFetch(`${API_URL}${endpoint}`, {
     ...requestOptions,
-    credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      ...(accessToken || token
-        ? { Authorization: `Bearer ${accessToken || token}` }
+      ...(requestToken
+        ? { Authorization: `Bearer ${requestToken}` }
         : {}),
       ...headers,
     },
   });
 
-  let response = await send(authStorage.getToken());
-  if (response.status === 401 && !isAuthSessionEndpoint(endpoint)) {
-    if (await refreshSession()) response = await send(authStorage.getToken());
-  }
-
-  const data = await response.json();
+  const response = await send(token);
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      !isAuthSessionEndpoint(endpoint) &&
+      (isProtectedApiRequest(endpoint, requestOptions.method) || authStorage.getToken())
+    ) {
+      clearSessionAndRedirectToLogin();
+    }
     throw new Error(data.message || "Something went wrong");
   }
 

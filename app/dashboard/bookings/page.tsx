@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -43,8 +42,7 @@ export default function DashboardBookingsPage() {
       booking.id.toLowerCase().includes(search.toLowerCase());
 
     const matchesStatus =
-      statusFilter === "all" ||
-      booking.status.toLowerCase() === statusFilter;
+      statusFilter === "all" || booking.status.toLowerCase() === statusFilter;
 
     return matchesSearch && matchesStatus;
   });
@@ -61,13 +59,15 @@ export default function DashboardBookingsPage() {
     {
       header: "Booking",
       cell: (booking: (typeof bookings)[number]) => (
-        <div>
-          <p className="font-medium capitalize text-[#29251f]">
-            {booking.service.name}
-          </p>
-          <p className="mt-1 text-[10px] text-[#a39487]">
-            #{booking.id}
-          </p>
+        <div className="flex items-center gap-2">
+          <img className="w-12 h-12" src={booking.items[0].imageUrl ?? ""} />
+          <div>
+            <p className="mt-1 text-[10px] text-[#a39487]">#{booking.id}</p>
+
+            <p className="font-medium capitalize text-[#29251f]">
+              {booking.service.name}
+            </p>
+          </div>
         </div>
       ),
     },
@@ -82,8 +82,7 @@ export default function DashboardBookingsPage() {
     },
     {
       header: "Time",
-      cell: (booking: (typeof bookings)[number]) =>
-        booking.schedule.startTime,
+      cell: (booking: (typeof bookings)[number]) => booking.schedule.startTime,
     },
     {
       header: "Amount",
@@ -127,9 +126,7 @@ export default function DashboardBookingsPage() {
             </button>
           </div>
         ) : (
-          <span className="text-[10px] text-[#a39487]">
-            Awaiting photos
-          </span>
+          <span className="text-[10px] text-[#a39487]">Awaiting photos</span>
         );
       },
     },
@@ -157,9 +154,7 @@ export default function DashboardBookingsPage() {
       <div className="rounded-2xl border border-[#e8dfd5] bg-white p-5 sm:p-6">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-serif text-xl text-[#29251f]">
-              All bookings
-            </h2>
+            <h2 className="font-serif text-xl text-[#29251f]">All bookings</h2>
 
             <p className="mt-1 text-xs text-[#887a6d]">
               {filteredBookings.length} booking
@@ -295,9 +290,7 @@ export default function DashboardBookingsPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              router.push(
-                                `/dashboard/selections/${gallery.id}`,
-                              )
+                              router.push(`/dashboard/selections/${gallery.id}`)
                             }
                             className="flex w-full items-center justify-center gap-2 rounded-full bg-[#29251f] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#493d32]"
                           >

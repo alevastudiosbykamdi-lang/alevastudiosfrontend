@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useMemo } from "react";
@@ -89,14 +88,21 @@ export default function PhotoSelectionsPage() {
                 key={gallery.id}
                 className="group overflow-hidden rounded-2xl border border-[#e8dfd5] bg-white transition duration-300 hover:border-[#cdb7a5] hover:shadow-[0_8px_28px_rgba(41,37,31,0.06)]"
               >
-                {/* Gallery cover image placeholder */}
                 <div className="relative aspect-[4/3] overflow-hidden bg-[#f3eee8]">
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-[#b39a85]">
-                    <ImageIcon size={30} strokeWidth={1.3} />
-                    <span className="mt-2 text-[9px] uppercase tracking-[0.2em]">
-                      Gallery preview
-                    </span>
-                  </div>
+                  {gallery.originalPreview?.imageUrl ? (
+                    <img
+                      src={gallery.originalPreview.imageUrl}
+                      alt={gallery.title || "Gallery preview"}
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-[#b39a85]">
+                      <ImageIcon size={30} strokeWidth={1.3} />
+                      <span className="mt-2 text-[9px] uppercase tracking-[0.2em]">
+                        Gallery preview
+                      </span>
+                    </div>
+                  )}
 
                   <span className="absolute right-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-[9px] font-semibold text-[#9b654b]">
                     Ready to select

@@ -347,7 +347,6 @@ import {
 } from "@/src/components/ui/dialog";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
-import { authStorage } from "@/lib/auth-storage";
 import { toast } from "sonner";
 import Link from "next/link";
 import { requestCode, verifyCode } from "@/src/api/features/auth";
@@ -410,7 +409,6 @@ const LoginModal = ({
 
     onSuccess: async (response) => {
       try {
-        authStorage.setToken(response.accessToken, response.user);
         await syncGuestCartToServer();
 
         onOpenChange(false);

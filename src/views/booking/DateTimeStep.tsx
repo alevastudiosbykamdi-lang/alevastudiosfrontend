@@ -86,7 +86,18 @@ const DateTimeStep = ({
 
     return !isPast && !isBlocked && hasAvailableSlots;
   };
+const formatTime = (time: string) => {
+  const [hours, minutes] = time.split(":").map(Number);
 
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+
+  return date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
   return (
     <div className="anim-fade-up">
       <h2 className="mb-8 font-['Fraunces'] text-[26px] font-light italic text-[#2C2825]">
@@ -231,7 +242,7 @@ const DateTimeStep = ({
                                 : "cursor-not-allowed border-[#DDD4C5] text-[#9E9180] opacity-40"
                           }`}
                         >
-                          {slot.startTime}
+                          {formatTime(slot.startTime)}
                           {!slot.isAvailable && (
                             <span className="ml-1 text-[10px]">
                               Full
