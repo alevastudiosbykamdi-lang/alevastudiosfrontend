@@ -2,7 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiGet, apiPost, apiPatch } from "../requests/auth";
 import { publicApiGet } from "../requests/public";
-
+import type {
+  StudioPricingAddon,
+  StudioPricingOption,
+} from "./studio-pricing";
 
 
 export interface StudioServiceMood {
@@ -91,4 +94,48 @@ export function useStudioService(slug: string) {
     queryFn: () => getStudioService(slug),
     enabled: !!slug,
   });
+}
+
+
+
+
+export interface StudioServiceInspiration {
+  id: string;
+  title: string;
+  description: string | null;
+  imageUrl: string;
+  imagePublicId: string;
+  kind: "photo_inspiration" | "makeup_look";
+  price: number | null;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface StudioService {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  tagline: string | null;
+  startingPrice: number | null;
+  durationMinutes: number | null;
+  estimatedPhotoCount: number | null;
+  includedPhotoCount: number;
+  coverImageUrl: string | null;
+  coverImagePublicId: string | null;
+  metadata: Record<string, unknown>;
+
+  moods: StudioServiceMood[];
+  inspirations: StudioServiceInspiration[];
+
+  pricingOptions: StudioPricingOption[];
+  addons: StudioPricingAddon[];
+
+  // Compatibility alias returned by the backend
+  pricingAddons: StudioPricingAddon[];
+
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
 }

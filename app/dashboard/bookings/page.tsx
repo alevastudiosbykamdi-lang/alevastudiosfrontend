@@ -39,7 +39,7 @@ export default function DashboardBookingsPage() {
   const filteredBookings = bookings.filter((booking) => {
     const matchesSearch =
       booking.service.name.toLowerCase().includes(search.toLowerCase()) ||
-      booking.id.toLowerCase().includes(search.toLowerCase());
+      booking.bookingReference.toLowerCase().includes(search.toLowerCase());
 
     const matchesStatus =
       statusFilter === "all" || booking.status.toLowerCase() === statusFilter;
@@ -62,7 +62,7 @@ export default function DashboardBookingsPage() {
         <div className="flex items-center gap-2">
           <img className="w-12 h-12" src={booking.items[0].imageUrl ?? ""} />
           <div>
-            <p className="mt-1 text-[10px] text-[#a39487]">#{booking.id}</p>
+            <p className="mt-1 text-[10px] text-[#a39487]">#{booking.bookingReference}</p>
 
             <p className="font-medium capitalize text-[#29251f]">
               {booking.service.name}

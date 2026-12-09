@@ -1,7 +1,10 @@
 
 import { BookingDetails } from "@/data/booking";
+import { StudioService } from "@/src/api/features/services";
 
 type SessionDetailsStepProps = {
+    service: StudioService;
+  
   details: BookingDetails;
   onChange: (field: keyof BookingDetails, value: string) => void;
   onBack: () => void;
@@ -13,8 +16,46 @@ const SessionDetailsStep = ({
   onChange,
   onBack,
   onContinue,
+  service
 }: SessionDetailsStepProps) => {
-  const isOutdoor = details.location !== "At Our Studio" && details.location !== "";
+  // The location value is stored as a single string.
+  // We use a separator to identify when both locations were selected.
+  const locationValue = details.location || "";
+
+  const isStudioSelected =
+    locationValue === "At Our Studio" ||
+    locationValue.startsWith("At Our Studio /");
+
+  const isOtherSelected =
+    locationValue !== "" &&
+    locationValue !== "At Our Studio";
+
+  const otherLocation =
+    locationValue.startsWith("At Our Studio /")
+      ? locationValue
+          .replace("At Our Studio /", "")
+          .replace(/^\s*\(|\)\s*$/g, "")
+      : isOtherSelected
+        ? locationValue
+        : "";
+
+  const updateLocation = (
+    studioSelected: boolean,
+    otherSelected: boolean,
+    otherAddress: string
+  ) => {
+    let value = "";
+
+    if (studioSelected && otherSelected) {
+      value = `At Our Studio / (${otherAddress})`;
+    } else if (studioSelected) {
+      value = "At Our Studio";
+    } else if (otherSelected) {
+      value = otherAddress;
+    }
+
+    onChange("location", value);
+  };
 
   const textareaFields = [
     {
@@ -71,18 +112,31 @@ const SessionDetailsStep = ({
             />
           </div>
         </div>
+        
+
 
         <div>
           <label className={labelClassName}>
             Where would you like your session?
           </label>
 
+          <p className="mb-3 font-['Outfit'] text-xs text-[#9E9180]">
+            You can select both options if you would like part of your session
+            at our studio and part at another location.
+          </p>
+
           <div className="grid gap-3 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => onChange("location", "At Our Studio")}
+              onClick={() =>
+                updateLocation(
+                  !isStudioSelected,
+                  isOtherSelected,
+                  otherLocation
+                )
+              }
               className={`border p-5 text-left transition-colors ${
-                details.location === "At Our Studio"
+                isStudioSelected
                   ? "border-[#7B6B52] bg-[#EDE3D6]"
                   : "border-[#DDD4C5] bg-transparent"
               }`}
@@ -97,15 +151,21 @@ const SessionDetailsStep = ({
 
             <button
               type="button"
-              onClick={() => onChange("location", "Outdoor Location")}
+              onClick={() =>
+                updateLocation(
+                  isStudioSelected,
+                  !isOtherSelected,
+                  otherLocation
+                )
+              }
               className={`border p-5 text-left transition-colors ${
-                isOutdoor
+                isOtherSelected
                   ? "border-[#7B6B52] bg-[#EDE3D6]"
                   : "border-[#DDD4C5] bg-transparent"
               }`}
             >
               <span className="block font-['Fraunces'] text-xl text-[#2C2825]">
-                Outdoor Location
+                Another Location
               </span>
               <span className="mt-2 block font-['Outfit'] text-xs text-[#9E9180]">
                 Choose your own preferred location.
@@ -114,37 +174,45 @@ const SessionDetailsStep = ({
           </div>
         </div>
 
-        {isOutdoor && (
+        {isOtherSelected && (
           <div>
             <label htmlFor="outdoor-location" className={labelClassName}>
-              Preferred Outdoor Location
+              Preferred Location
             </label>
 
             <input
               id="outdoor-location"
               type="text"
-              value={details.location === "Outdoor Location" ? "" : details.location}
-              onChange={(event) => onChange("location", event.target.value)}
+              value={otherLocation}
+              onChange={(event) =>
+                updateLocation(
+                  isStudioSelected,
+                  true,
+                  event.target.value
+                )
+              }
               placeholder="Enter your preferred location or address..."
               className={fieldClassName}
             />
           </div>
         )}
 
-        <div>
-          <label htmlFor="people" className={labelClassName}>
-            Number of People
-          </label>
+    {service.slug !== "personal" && (
+  <div>
+    <label htmlFor="people" className={labelClassName}>
+      {service.slug}
+    </label>
 
-          <input
-            id="people"
-            type="text"
-            value={details.people}
-            onChange={(event) => onChange("people", event.target.value)}
-            placeholder="e.g. Just me, 2 people, family of 4..."
-            className={fieldClassName}
-          />
-        </div>
+    <input
+      id="people"
+      type="number"
+      value={details.people}
+      onChange={(event) => onChange("people", event.target.value)}
+      placeholder="e.g. Just me, 2 people, family of 4..."
+      className={fieldClassName}
+    />
+  </div>
+)}
 
         {textareaFields.map(({ field, label, placeholder }) => (
           <div key={field}>

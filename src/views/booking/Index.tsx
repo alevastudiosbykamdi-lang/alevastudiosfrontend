@@ -62,6 +62,14 @@ const Booking = () => {
   const [step, setStep] = useState(0);
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [selectedMakeup, setSelectedMakeup] = useState<string[]>([]);
+
+  // Pricing selections
+  const [selectedPricingOptionId, setSelectedPricingOptionId] = useState("");
+  const [selectedPricingPackageId, setSelectedPricingPackageId] = useState("");
+  const [selectedPricingAddonIds, setSelectedPricingAddonIds] = useState<
+    string[]
+  >([]);
+
   const [bookingId, setBookingId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -102,14 +110,43 @@ const Booking = () => {
   const maxStep = hasMoods ? 5 : 4;
 
   useEffect(() => {
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth",
-  });
-}, [step]);
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  }, [step]);
+
   const makeupDurationMinutes = makeupServices
     .filter((item) => selectedMakeup.includes(item.id))
     .reduce((total, item) => total + (item.durationMinutes ?? 0), 0);
+
+  // Put saved selections back into state.
+  const restoreSelections = (
+    saved: NonNullable<ReturnType<typeof getStudioBooking>>,
+  ) => {
+    const restoredDate = saved.selectedDate
+      ? new Date(`${saved.selectedDate}T00:00:00`)
+      : null;
+
+    setBookingId(saved.bookingId ?? "");
+    setSelectedMoods(saved.selectedMoods ?? []);
+    setSelectedMakeup(saved.selectedMakeup ?? []);
+
+    setSelectedPricingOptionId(saved.selectedPricingOptionId ?? "");
+    setSelectedPricingPackageId(saved.selectedPricingPackageId ?? "");
+    setSelectedPricingAddonIds(saved.selectedPricingAddonIds ?? []);
+
+    setSelectedDate(restoredDate);
+    setSelectedTime(saved.selectedTime);
+    setDetails(saved.details ?? initialBookingDetails);
+
+    if (restoredDate) {
+      setCalYear(restoredDate.getFullYear());
+      setCalMonth(restoredDate.getMonth());
+    }
+
+    setActiveServiceSlug(saved.serviceSlug);
+  };
 
   // Check for an existing booking without clearing localStorage.
   useEffect(() => {
@@ -119,13 +156,31 @@ const Booking = () => {
 
     if (saved?.bookingId) {
       setShowOngoingPrompt(true);
+    } else if (saved?.serviceSlug === serviceSlug) {
+      // Reload: keep the draft and open the step in the URL,
+      // but never further than the user had actually reached.
+      const requested = Number(urlStep ?? saved.step);
+
+      restoreSelections(saved);
+      setStep(
+        Number.isInteger(requested)
+          ? Math.max(0, Math.min(requested, saved.step))
+          : saved.step,
+      );
     } else {
       setActiveServiceSlug(serviceSlug);
       setStep(0);
     }
 
     setRestored(true);
+    // Only run when the service changes, not on every step change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serviceSlug]);
+
+  // A service without moods has one step fewer.
+  useEffect(() => {
+    if (service && step > maxStep) setStep(maxStep);
+  }, [service, step, maxStep]);
 
   // Save the current booking selections.
   useEffect(() => {
@@ -137,6 +192,9 @@ const Booking = () => {
       step,
       selectedMoods,
       selectedMakeup,
+      selectedPricingOptionId,
+      selectedPricingPackageId,
+      selectedPricingAddonIds,
       selectedDate: selectedDate ? formatDateKey(selectedDate) : null,
       selectedTime,
       details,
@@ -149,6 +207,9 @@ const Booking = () => {
     step,
     selectedMoods,
     selectedMakeup,
+    selectedPricingOptionId,
+    selectedPricingPackageId,
+    selectedPricingAddonIds,
     selectedDate,
     selectedTime,
     details,
@@ -171,6 +232,11 @@ const Booking = () => {
     setBookingId(null);
     setSelectedMoods([]);
     setSelectedMakeup([]);
+
+    setSelectedPricingOptionId("");
+    setSelectedPricingPackageId("");
+    setSelectedPricingAddonIds([]);
+
     setSelectedDate(null);
     setSelectedTime(null);
     setDetails(initialBookingDetails);
@@ -199,24 +265,8 @@ const Booking = () => {
       return;
     }
 
-    const restoredDate = saved.selectedDate
-      ? new Date(`${saved.selectedDate}T00:00:00`)
-      : null;
-
-    setBookingId(saved.bookingId);
-    setSelectedMoods(saved.selectedMoods ?? saved.selectedMakeup ?? []);
-    setSelectedMakeup(saved.selectedMakeup ?? []);
-    setSelectedDate(restoredDate);
-    setSelectedTime(saved.selectedTime);
-    setDetails(saved.details ?? initialBookingDetails);
+    restoreSelections(saved);
     setStep(saved.step);
-
-    if (restoredDate) {
-      setCalYear(restoredDate.getFullYear());
-      setCalMonth(restoredDate.getMonth());
-    }
-
-    setActiveServiceSlug(saved.serviceSlug);
     setShowOngoingPrompt(false);
 
     router.replace(
@@ -235,6 +285,26 @@ const Booking = () => {
 
   const toggleMakeup = (id: string) => {
     setSelectedMakeup((previous) =>
+      previous.includes(id)
+        ? previous.filter((item) => item !== id)
+        : [...previous, id],
+    );
+  };
+
+  // Pricing selection handlers
+  const handlePricingOptionChange = (id: string) => {
+    setSelectedPricingOptionId(id);
+    setSelectedPricingPackageId("");
+    setSelectedPricingAddonIds([]);
+  };
+
+  const handlePricingPackageChange = (id: string) => {
+    setSelectedPricingPackageId(id);
+    setSelectedPricingAddonIds([]);
+  };
+
+  const togglePricingAddon = (id: string) => {
+    setSelectedPricingAddonIds((previous) =>
       previous.includes(id)
         ? previous.filter((item) => item !== id)
         : [...previous, id],
@@ -265,13 +335,19 @@ const Booking = () => {
 
       const payload = {
         serviceId: service.id,
+
+        // Pricing selections
+        pricingOptionId: selectedPricingOptionId,
+        pricingPackageId: selectedPricingPackageId,
+        pricingAddonIds: selectedPricingAddonIds,
+
         inspirationIds: [],
         moodIds: selectedMoods,
         makeupServiceIds: selectedMakeup,
         bookingDate: formatDateKey(selectedDate),
         bookedStartTime: selectedTime,
         preferredLocation: details.location.trim(),
-        numberOfPeople: Number(details.people),
+        numberOfPeople: Number(details.people) || 1,
         email: details.email.trim() || undefined,
         phoneNumber: details.phoneNumber.trim() || undefined,
         specialRequests: details.requests.trim() || null,
@@ -290,6 +366,9 @@ const Booking = () => {
         step,
         selectedMoods,
         selectedMakeup,
+        selectedPricingOptionId,
+        selectedPricingPackageId,
+        selectedPricingAddonIds,
         selectedDate: formatDateKey(selectedDate),
         selectedTime,
         details,
@@ -410,6 +489,12 @@ const Booking = () => {
         {step === 0 && (
           <ServiceStep
             service={service}
+            selectedPricingOptionId={selectedPricingOptionId}
+            selectedPricingPackageId={selectedPricingPackageId}
+            selectedPricingAddonIds={selectedPricingAddonIds}
+            onPricingOptionChange={handlePricingOptionChange}
+            onPricingPackageChange={handlePricingPackageChange}
+            onPricingAddonToggle={togglePricingAddon}
             onContinue={() => updateStep(1)}
           />
         )}
@@ -463,6 +548,8 @@ const Booking = () => {
         {step === (hasMoods ? 4 : 3) && (
           <SessionDetailsStep
             details={details}
+  service={service}
+
             onChange={updateDetails}
             onBack={() => updateStep(hasMoods ? 3 : 2)}
             onContinue={() => updateStep(maxStep)}
@@ -470,17 +557,20 @@ const Booking = () => {
         )}
 
         {step === (hasMoods ? 5 : 4) && (
-          <ReviewStep
-            service={service}
-            makeupServices={makeupServices}
-            selectedDate={selectedDate}
-            selectedTime={selectedTime}
-            selectedMoods={selectedMoods}
-            selectedMakeup={selectedMakeup}
-            details={details}
-            onBack={() => updateStep(hasMoods ? 4 : 3)}
-            onConfirm={handleConfirm}
-          />
+         <ReviewStep
+  service={service}
+  makeupServices={makeupServices}
+  selectedDate={selectedDate}
+  selectedTime={selectedTime}
+  selectedMoods={selectedMoods}
+  selectedMakeup={selectedMakeup}
+  selectedPricingOptionId={selectedPricingOptionId}
+  selectedPricingPackageId={selectedPricingPackageId}
+  selectedPricingAddonIds={selectedPricingAddonIds}
+  details={details}
+  onBack={() => updateStep(hasMoods ? 4 : 3)}
+  onConfirm={handleConfirm}
+/>
         )}
       </div>
     </div>

@@ -32,8 +32,12 @@ export interface StudioBookingItem {
 export interface StudioBooking {
   id: string;
   status: string;
+
+
+bookingReference:string;
   submittedAt: string;
   items: StudioBookingItem[];
+
   total: number;
   makeupSchedule: {
     startDate: string;
