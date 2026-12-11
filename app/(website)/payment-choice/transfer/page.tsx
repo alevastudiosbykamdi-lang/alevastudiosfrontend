@@ -15,15 +15,18 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+
 import {
   getStudioBooking,
   clearStudioBooking,
 } from "@/studio-booking-storage";
+
 import {
   getStudioBookingById,
   submitStudioPaymentProof,
   type StudioBooking,
 } from "@/src/api/features/booking";
+
 import { uploadToCloudinary } from "@/utils/uploadToCloudinary";
 
 const BANK_DETAILS = {
@@ -47,12 +50,16 @@ const formatTime = (time: string) => {
   return `${formattedHour}:${String(minutes).padStart(2, "0")} ${period}`;
 };
 
-export default function TransferPaymentPage() {
+const TransferPaymentPage = () => {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [bookingId, setBookingId] = useState<string | null>(null);
   const [booking, setBooking] = useState<StudioBooking | null>(null);
+  const [selectedPaymentAmount, setSelectedPaymentAmount] = useState<
+    number | null
+  >(null);
+
   const [bookingError, setBookingError] = useState("");
   const [isLoadingBooking, setIsLoadingBooking] = useState(true);
   const [isReady, setIsReady] = useState(false);
@@ -66,6 +73,13 @@ export default function TransferPaymentPage() {
 
     if (savedBooking?.bookingId) {
       setBookingId(savedBooking.bookingId);
+    }
+
+    if (
+      typeof savedBooking?.paymentAmount === "number" &&
+      Number.isFinite(savedBooking.paymentAmount)
+    ) {
+      setSelectedPaymentAmount(savedBooking.paymentAmount);
     }
 
     setIsReady(true);
@@ -164,6 +178,13 @@ export default function TransferPaymentPage() {
       return;
     }
 
+    if (!selectedPaymentAmount || selectedPaymentAmount <= 0) {
+      toast.error(
+        "Your selected payment amount could not be found. Please return to your booking and select an amount.",
+      );
+      return;
+    }
+
     try {
       setIsSubmitting(true);
 
@@ -192,6 +213,13 @@ export default function TransferPaymentPage() {
   const makeupItems =
     booking?.items.filter((item) => item.itemType === "makeup") ?? [];
 
+  const bookingTotal = booking?.totalAmount ?? 0;
+
+  const amountToTransfer =
+    selectedPaymentAmount ?? booking?.paymentAmount ?? 0;
+
+  const remainingBalance = Math.max(bookingTotal - amountToTransfer, 0);
+
   if (!isReady) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F7F3ED]">
@@ -217,12 +245,14 @@ export default function TransferPaymentPage() {
             <p className="mb-3 font-sans text-[10px] font-semibold uppercase tracking-[0.24em] text-[#9B896F]">
               ALEVA STUDIO / CHECKOUT
             </p>
+
             <h1 className="font-serif text-4xl font-medium tracking-tight text-[#292622] md:text-5xl">
               Complete your payment
             </h1>
+
             <p className="mt-3 max-w-xl font-sans text-sm leading-6 text-[#81776C]">
-              Your session is almost confirmed. Make your bank transfer and
-              submit your receipt below.
+              Make your bank transfer using the account details below and
+              upload your receipt for verification.
             </p>
           </div>
 
@@ -238,9 +268,8 @@ export default function TransferPaymentPage() {
 
         {bookingError && (
           <div className="mb-7 flex flex-col gap-3 border border-red-200 bg-red-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="font-sans text-sm text-red-700">
-              {bookingError}
-            </p>
+            <p className="font-sans text-sm text-red-700">{bookingError}</p>
+
             <button
               type="button"
               onClick={() => router.push("/")}
@@ -258,6 +287,7 @@ export default function TransferPaymentPage() {
                 <p className="font-sans text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9B896F]">
                   01 / TRANSFER DETAILS
                 </p>
+
                 <h2 className="mt-2 font-serif text-2xl text-[#292622]">
                   Bank account
                 </h2>
@@ -269,10 +299,12 @@ export default function TransferPaymentPage() {
                     <p className="font-sans text-xs text-[#91877B]">
                       Make your transfer to
                     </p>
+
                     <p className="mt-1 font-sans text-sm font-medium text-[#292622]">
                       Aleva Studio
                     </p>
                   </div>
+
                   <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F3EEE7] text-[#806C52]">
                     <FileText size={19} strokeWidth={1.5} />
                   </div>
@@ -283,7 +315,8 @@ export default function TransferPaymentPage() {
                     <p className="font-sans text-[10px] uppercase tracking-[0.14em] text-[#A09689]">
                       Bank
                     </p>
-                      <p className="mt-1 font-sans text-xs font-semibold tracking-[0.08em] text-[#292622]">
+
+                    <p className="mt-1 font-sans text-xs font-semibold tracking-[0.08em] text-[#292622]">
                       {BANK_DETAILS.bankName}
                     </p>
                   </div>
@@ -293,10 +326,12 @@ export default function TransferPaymentPage() {
                       <p className="font-sans text-[10px] uppercase tracking-[0.14em] text-[#A09689]">
                         Account name
                       </p>
+
                       <p className="mt-1 font-sans text-xs font-semibold tracking-[0.08em] text-[#292622]">
                         {BANK_DETAILS.accountName}
                       </p>
                     </div>
+
                     <button
                       type="button"
                       onClick={() => handleCopy(BANK_DETAILS.accountName)}
@@ -312,10 +347,12 @@ export default function TransferPaymentPage() {
                       <p className="font-sans text-[10px] uppercase tracking-[0.14em] text-[#A09689]">
                         Account number
                       </p>
+
                       <p className="mt-1 font-sans text-xs font-semibold tracking-[0.08em] text-[#292622]">
                         {BANK_DETAILS.accountNumber}
                       </p>
                     </div>
+
                     <button
                       type="button"
                       onClick={() => handleCopy(BANK_DETAILS.accountNumber)}
@@ -332,9 +369,10 @@ export default function TransferPaymentPage() {
                     size={17}
                     className="mt-0.5 shrink-0 text-[#806C52]"
                   />
+
                   <p className="font-sans text-xs leading-5 text-[#776D61]">
-                    Please ensure the amount transferred matches your booking
-                    total.
+                    Transfer exactly the amount displayed in your payment
+                    summary. Your remaining balance can be settled later.
                   </p>
                 </div>
               </div>
@@ -345,9 +383,11 @@ export default function TransferPaymentPage() {
                 <p className="font-sans text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9B896F]">
                   02 / PAYMENT PROOF
                 </p>
+
                 <h2 className="mt-2 font-serif text-2xl text-[#292622]">
                   Upload your receipt
                 </h2>
+
                 <p className="mt-2 font-sans text-xs leading-5 text-[#91877B]">
                   Upload an image or PDF showing your completed transfer.
                 </p>
@@ -382,8 +422,9 @@ export default function TransferPaymentPage() {
                           strokeWidth={1.3}
                           className="text-[#806C52]"
                         />
+
                         <p className="mt-3 max-w-[85%] break-all text-center font-sans text-sm text-[#292622]">
-                          {receipt.name.slice(0,10)}
+                          {receipt.name}
                         </p>
                       </div>
                     )}
@@ -394,15 +435,18 @@ export default function TransferPaymentPage() {
                           size={16}
                           className="shrink-0 text-[#806C52]"
                         />
+
                         <span className="truncate font-sans text-xs text-[#71675C]">
-                          {receipt.name.slice(0,10)}
+                          {receipt.name}
                         </span>
                       </div>
+
                       <button
                         type="button"
                         disabled={isSubmitting}
                         onClick={() => {
                           setReceipt(null);
+
                           if (fileInputRef.current) {
                             fileInputRef.current.value = "";
                           }
@@ -424,12 +468,15 @@ export default function TransferPaymentPage() {
                     <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#EEE7DD] text-[#806C52] transition group-hover:bg-[#E7DCCB]">
                       <ImagePlus size={21} strokeWidth={1.5} />
                     </div>
+
                     <span className="font-serif text-xl text-[#292622]">
                       Select receipt
                     </span>
+
                     <span className="mt-2 font-sans text-xs text-[#91877B]">
                       Browse your device to upload your payment proof
                     </span>
+
                     <span className="mt-4 font-sans text-[9px] font-medium uppercase tracking-[0.16em] text-[#A69A8B]">
                       JPG, PNG or PDF · Maximum 10MB
                     </span>
@@ -439,7 +486,13 @@ export default function TransferPaymentPage() {
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={!receipt || !booking || isSubmitting || !!bookingError}
+                  disabled={
+                    !receipt ||
+                    !booking ||
+                    isSubmitting ||
+                    !!bookingError ||
+                    !amountToTransfer
+                  }
                   className="mt-6 flex w-full items-center justify-center gap-3 bg-[#302B26] px-6 py-[17px] font-sans text-[11px] font-semibold uppercase tracking-[0.17em] text-white transition hover:bg-[#51463A] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {isSubmitting ? (
@@ -467,6 +520,7 @@ export default function TransferPaymentPage() {
               <p className="font-sans text-[10px] font-semibold uppercase tracking-[0.2em] text-[#B5A58F]">
                 BOOKING OVERVIEW
               </p>
+
               <h2 className="mt-2 font-serif text-2xl text-[#F7F0E8]">
                 Your session
               </h2>
@@ -483,8 +537,9 @@ export default function TransferPaymentPage() {
                     <p className="font-sans text-[10px] uppercase tracking-[0.15em] text-[#A99C8B]">
                       Selected service
                     </p>
+
                     <h3 className="mt-2 font-serif text-2xl capitalize text-[#F7F0E8]">
-                      {booking.service.name}
+                      {booking?.service?.name ?? ""}
                     </h3>
                   </div>
 
@@ -493,16 +548,19 @@ export default function TransferPaymentPage() {
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#302B26] text-[#D6C2A5]">
                         <Check size={16} />
                       </div>
+
                       <div className="min-w-0">
                         <p className="font-sans text-[10px] uppercase tracking-[0.13em] text-[#A99C8B]">
                           Photoshoot
                         </p>
+
                         <p className="mt-1 font-sans text-sm font-medium text-[#F7F0E8]">
-                          {booking.schedule.date}
+                          {booking?.schedule?.date}
                         </p>
+
                         <p className="mt-1 font-sans text-xs text-[#B5A795]">
-                          {formatTime(booking.schedule.startTime)} –{" "}
-                          {formatTime(booking.schedule.endTime)}
+                          {formatTime(booking?.schedule?.startTime ?? "")} –{" "}
+                          {formatTime(booking?.schedule?.endTime ?? "")}
                         </p>
                       </div>
                     </div>
@@ -512,10 +570,12 @@ export default function TransferPaymentPage() {
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#302B26] text-[#D6C2A5]">
                           <Check size={16} />
                         </div>
+
                         <div className="min-w-0 flex-1">
                           <p className="font-sans text-[10px] uppercase tracking-[0.13em] text-[#A99C8B]">
                             Makeup
                           </p>
+
                           <div className="mt-1 space-y-1">
                             {makeupItems.map((item, index) => (
                               <p
@@ -526,6 +586,7 @@ export default function TransferPaymentPage() {
                               </p>
                             ))}
                           </div>
+
                           {booking.makeupSchedule && (
                             <p className="mt-2 font-sans text-xs text-[#B5A795]">
                               {booking.makeupSchedule.startDate} ·{" "}
@@ -541,10 +602,12 @@ export default function TransferPaymentPage() {
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#302B26] text-[#D6C2A5]">
                         <Check size={16} />
                       </div>
+
                       <div>
                         <p className="font-sans text-[10px] uppercase tracking-[0.13em] text-[#A99C8B]">
                           Location
                         </p>
+
                         <p className="mt-1 break-words font-sans text-sm font-medium text-[#F7F0E8]">
                           {booking.preferredLocation}
                         </p>
@@ -555,10 +618,12 @@ export default function TransferPaymentPage() {
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#302B26] text-[#D6C2A5]">
                         <Check size={16} />
                       </div>
+
                       <div>
                         <p className="font-sans text-[10px] uppercase tracking-[0.13em] text-[#A99C8B]">
                           Number of people
                         </p>
+
                         <p className="mt-1 font-sans text-sm font-medium text-[#F7F0E8]">
                           {booking.numberOfPeople}
                         </p>
@@ -571,30 +636,60 @@ export default function TransferPaymentPage() {
                       <span className="font-sans text-xs text-[#A99C8B]">
                         Email
                       </span>
+
                       <span className="max-w-[65%] break-all text-right font-sans text-xs text-[#E4D9CA]">
                         {booking.email || "—"}
                       </span>
                     </div>
+
                     <div className="flex justify-between gap-3">
                       <span className="font-sans text-xs text-[#A99C8B]">
                         Phone
                       </span>
+
                       <span className="font-sans text-xs text-[#E4D9CA]">
                         {booking.phoneNumber || "—"}
                       </span>
                     </div>
                   </div>
 
-                  <div className="border border-[#514638] bg-[#302B26] p-5 text-white">
-                    <p className="font-sans text-[10px] uppercase tracking-[0.16em] text-[#C9BBA8]">
-                      Total booking amount
-                    </p>
-                    <p className="mt-2 font-serif text-3xl text-[#F7F0E8]">
-                      {formatCurrency(booking.total)}
-                    </p>
-                    <p className="mt-2 font-sans text-[10px] text-[#C9BBA8]">
-                      Amount payable by bank transfer
-                    </p>
+                  <div className="space-y-4 border border-[#514638] bg-[#302B26] p-5 text-white">
+                    <div>
+                      <p className="font-sans text-[10px] uppercase tracking-[0.16em] text-[#C9BBA8]">
+                        Total booking amount
+                      </p>
+
+                      <p className="mt-2 font-serif text-2xl text-[#F7F0E8]">
+                        {formatCurrency(booking?.total ?? 0)}
+                      </p>
+                    </div>
+
+                    <div className="border-t border-[#514638] pt-4">
+                      <p className="font-sans text-[10px] uppercase tracking-[0.16em] text-[#D6C2A5]">
+                        Amount to transfer now
+                      </p>
+
+                      <p className="mt-2 font-serif text-3xl text-[#F7F0E8]">
+                        {formatCurrency(amountToTransfer)}
+                      </p>
+                    </div>
+
+                    {remainingBalance > 0 && (
+                      <div className="border-t border-[#514638] pt-4">
+                        <p className="font-sans text-[10px] uppercase tracking-[0.16em] text-[#C9BBA8]">
+                          Remaining balance
+                        </p>
+
+                        <p className="mt-2 font-serif text-xl text-[#F7F0E8]">
+                          {formatCurrency(remainingBalance)}
+                        </p>
+
+                        <p className="mt-2 font-sans text-[10px] leading-5 text-[#C9BBA8]">
+                          This is the outstanding amount after your current
+                          payment.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </>
               ) : (
@@ -608,4 +703,6 @@ export default function TransferPaymentPage() {
       </div>
     </main>
   );
-}
+};
+
+export default TransferPaymentPage;

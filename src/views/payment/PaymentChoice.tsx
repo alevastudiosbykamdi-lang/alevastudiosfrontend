@@ -1,39 +1,141 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { ArrowLeft, ArrowRight, CreditCard, Building2 } from "lucide-react";
-import Link from "next/link";
+import { toast } from "sonner";
+
+import { useStudioService } from "@/src/api/features/services";
+import {
+  createStudioBooking,
+  updateStudioBooking,
+} from "@/src/api/features/booking";
+
+import {
+  getStudioBooking,
+  saveStudioBooking,
+} from "@/studio-booking-storage";
 
 const PaymentChoicePage = () => {
   const router = useRouter();
+
   const [selectedMethod, setSelectedMethod] = useState<
     "transfer" | "paystack" | null
   >(null);
 
-  const handleContinue = () => {
-    if (!selectedMethod) return;
+  const [serviceSlug, setServiceSlug] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-    if (selectedMethod === "transfer") {
-      router.push("/payment-choice/transfer");
+  const { data: service, isLoading: serviceLoading } =
+    useStudioService(serviceSlug);
+
+  useEffect(() => {
+    const saved = getStudioBooking();
+
+    if (!saved) {
+      toast.error("Your booking details could not be found.");
+      router.replace("/services");
       return;
     }
 
-    router.push("/payment/paystack");
+    setServiceSlug(saved.serviceSlug);
+  }, [router]);
+
+  const handleContinue = async () => {
+    if (!selectedMethod || isSubmitting) return;
+
+    const saved = getStudioBooking();
+
+    if (!saved || !service) {
+      toast.error("Your booking details could not be found.");
+      return;
+    }
+
+    if (!saved.selectedDate || !saved.selectedTime) {
+      toast.error("Your booking date and time are missing.");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+
+      const payload = {
+        serviceId: service.id,
+
+        // Pricing selections.
+        pricingOptionId: saved.selectedPricingOptionId,
+        pricingPackageId: saved.selectedPricingPackageId,
+        pricingAddonIds: saved.selectedPricingAddonIds,
+
+        inspirationIds: [],
+        moodIds: saved.selectedMoods,
+        makeupServiceIds: saved.selectedMakeup,
+        bookingDate: saved.selectedDate,
+        bookedStartTime: saved.selectedTime,
+        preferredLocation: saved.details.location.trim(),
+        numberOfPeople: Number(saved.details.people) || 1,
+        email: saved.details.email.trim() || undefined,
+        phoneNumber: saved.details.phoneNumber.trim() || undefined,
+        specialRequests: saved.details.requests.trim() || null,
+        additionalNotes: saved.details.notes.trim() || null,
+
+        paymentMethod: selectedMethod,
+
+        ...(selectedMethod === "paystack"
+          ? { paymentAmount: saved.paymentAmount }
+          : {}),
+      };
+
+      const response = saved.bookingId
+        ? await updateStudioBooking(saved.bookingId, payload as any)
+        : await createStudioBooking(payload as any);
+
+      const result = response as any;
+      const booking = result.booking ?? result.data?.booking ?? result;
+      const payment = result.payment ?? result.data?.payment;
+
+      if (booking?.id) {
+        saveStudioBooking({
+          ...saved,
+          bookingId: booking.id,
+        });
+      }
+
+      if (selectedMethod === "transfer") {
+        router.push("/payment-choice/transfer");
+        return;
+      }
+
+      const authorizationUrl = payment?.authorizationUrl;
+
+      if (!authorizationUrl) {
+        throw new Error("Unable to initialize Paystack payment.");
+      }
+
+      window.location.href = authorizationUrl;
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to submit your booking. Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div className="min-h-screen bg-[#F7F0E8] px-6 pb-20 pt-32">
       <div className="mx-auto max-w-2xl">
-    <button
-  type="button"
-  onClick={() => router.back()}
-  className="mb-10 inline-flex items-center gap-2 font-sans text-xs uppercase tracking-[0.15em] text-[#7B6B52] transition hover:text-[#2C2825]"
->
-  <ArrowLeft size={15} />
-  Back to booking
-</button>
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="mb-10 inline-flex items-center gap-2 font-sans text-xs uppercase tracking-[0.15em] text-[#7B6B52] transition hover:text-[#2C2825]"
+        >
+          <ArrowLeft size={15} />
+          Back to booking
+        </button>
 
         <div className="mb-12">
           <p className="mb-3 font-['Outfit'] text-xs font-medium uppercase tracking-[0.22em] text-[#7B6B52]">
@@ -124,11 +226,11 @@ const PaymentChoicePage = () => {
         <button
           type="button"
           onClick={handleContinue}
-          disabled={!selectedMethod}
+          disabled={!selectedMethod || isSubmitting || serviceLoading}
           className="mt-10 flex w-full items-center justify-center gap-3 bg-[#2C2825] px-8 py-5 font-['Outfit'] text-xs font-medium uppercase tracking-[0.2em] text-white transition hover:bg-[#51463B] disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Continue
-          <ArrowRight size={16} />
+          {isSubmitting ? "Submitting..." : "Continue"}
+          {!isSubmitting && <ArrowRight size={16} />}
         </button>
       </div>
     </div>

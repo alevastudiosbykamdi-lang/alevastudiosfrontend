@@ -38,7 +38,7 @@ export default function DashboardBookingsPage() {
 
   const filteredBookings = bookings.filter((booking) => {
     const matchesSearch =
-      booking.service.name.toLowerCase().includes(search.toLowerCase()) ||
+      booking?.service?.name.toLowerCase().includes(search.toLowerCase()) ||
       booking.bookingReference.toLowerCase().includes(search.toLowerCase());
 
     const matchesStatus =
@@ -65,7 +65,7 @@ export default function DashboardBookingsPage() {
             <p className="mt-1 text-[10px] text-[#a39487]">#{booking.bookingReference}</p>
 
             <p className="font-medium capitalize text-[#29251f]">
-              {booking.service.name}
+              {booking?.service?.name}
             </p>
           </div>
         </div>
@@ -76,18 +76,18 @@ export default function DashboardBookingsPage() {
       cell: (booking: (typeof bookings)[number]) => (
         <div className="flex items-center gap-2">
           <CalendarDays size={14} className="text-[#9b654b]" />
-          {booking.schedule.date}
+          {booking?.schedule?.date}
         </div>
       ),
     },
     {
       header: "Time",
-      cell: (booking: (typeof bookings)[number]) => booking.schedule.startTime,
+      cell: (booking: (typeof bookings)[number]) => booking?.schedule?.startTime,
     },
     {
       header: "Amount",
       cell: (booking: (typeof bookings)[number]) =>
-        formatCurrency(booking.total),
+        formatCurrency(booking?.total ?? 0),
     },
     {
       header: "Status",
@@ -110,7 +110,7 @@ export default function DashboardBookingsPage() {
           <div className="flex flex-col items-start gap-2">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-[#58734d]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#58734d]" />
-              Photos uploaded
+              {booking.status === 'completed' ? 'Photos edited' : 'Photos uploaded'}
             </span>
 
             <button
@@ -222,7 +222,7 @@ export default function DashboardBookingsPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <h3 className="font-serif text-lg capitalize text-[#29251f]">
-                            {booking.service.name}
+                            {booking?.service?.name}
                           </h3>
 
                           <p className="mt-1 text-[10px] text-[#a39487]">
@@ -245,7 +245,7 @@ export default function DashboardBookingsPage() {
                             Date
                           </p>
                           <p className="mt-1 text-xs text-[#29251f]">
-                            {booking.schedule.date}
+                            {booking?.schedule?.date}
                           </p>
                         </div>
 
@@ -254,7 +254,7 @@ export default function DashboardBookingsPage() {
                             Time
                           </p>
                           <p className="mt-1 text-xs text-[#29251f]">
-                            {booking.schedule.startTime}
+                            {booking?.schedule?.startTime}
                           </p>
                         </div>
 
@@ -263,7 +263,7 @@ export default function DashboardBookingsPage() {
                             Amount
                           </p>
                           <p className="mt-1 text-xs font-medium text-[#29251f]">
-                            {formatCurrency(booking.total)}
+                            {formatCurrency(booking?.total ?? 0)}
                           </p>
                         </div>
 
@@ -318,9 +318,9 @@ export default function DashboardBookingsPage() {
               <DataTable
                 columns={columns}
                 data={filteredBookings}
-                onRowClick={(booking) =>
-                  router.push(`/dashboard/bookings/${booking.id}`)
-                }
+                // onRowClick={(booking) =>
+                //   router.push(`/dashboard/selections/${booking.id}`)
+                // }
                 emptyMessage="No bookings found."
               />
             </div>

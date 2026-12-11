@@ -9,11 +9,11 @@ export interface StudioBookingState {
   step: number;
   selectedMoods: string[];
   selectedMakeup: string[];
-
+paymentAmount?:number;
   selectedPricingOptionId: string;
   selectedPricingPackageId: string;
   selectedPricingAddonIds: string[];
-
+totalAmount?:number;
   selectedDate: string | null;
   selectedTime: string | null;
   details: BookingDetails;

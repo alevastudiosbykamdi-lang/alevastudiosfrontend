@@ -133,28 +133,28 @@ export default function EditedGalleriesPage() {
                 </div>
 
                 <div className="relative mt-8 min-h-32 w-full overflow-hidden rounded-xl bg-[#f5f1ec]">
-                  {gallery.editedPreview?.imageUrl ? (
-                    <img
-                      src={gallery.editedPreview.imageUrl}
-                      alt={gallery.title || "Edited gallery preview"}
-                      className="absolute inset-0 h-full min-h-40 w-full object-cover transition duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex min-h-32 items-center justify-between px-5 py-6">
-                      <div>
-                        <p className="text-[10px] uppercase tracking-[0.16em] text-[#a28e7e]">
-                          Finished photographs
-                        </p>
-                        <p className="mt-2 font-serif text-4xl text-[#29251f]">
-                          {String(gallery.editedPhotoCount).padStart(2, "0")}
-                        </p>
-                      </div>
+              {gallery.originalPreview?.imageUrl ? (
+  <img
+    src={gallery.originalPreview.imageUrl}
+    alt={gallery.title || "Original gallery preview"}
+    className="absolute inset-0 h-full min-h-40 w-full object-cover transition duration-500 group-hover:scale-105"
+  />
+) : (
+  <div className="flex min-h-32 items-center justify-between px-5 py-6">
+    <div>
+      <p className="text-[10px] uppercase tracking-[0.16em] text-[#a28e7e]">
+        Original photographs
+      </p>
+      <p className="mt-2 font-serif text-4xl text-[#29251f]">
+        {String(gallery.originalPhotoCount ?? 0).padStart(2, "0")}
+      </p>
+    </div>
 
-                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#e6ddd4] bg-white text-[#9b654b]">
-                        <Images size={24} strokeWidth={1.5} />
-                      </div>
-                    </div>
-                  )}
+    <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#e6ddd4] bg-white text-[#9b654b]">
+      <Images size={24} strokeWidth={1.5} />
+    </div>
+  </div>
+)}
 
                   {gallery.editedPreview?.imageUrl && (
                     <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-semibold text-[#51483f] backdrop-blur">

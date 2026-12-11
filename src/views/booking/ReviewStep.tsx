@@ -1,6 +1,7 @@
+
 "use client";
 
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 
@@ -13,6 +14,9 @@ import {
 import { MakeupService } from "@/src/api/features/makeup";
 import { useAuth } from "@/src/providers/query-provider";
 import LoginModal from "@/src/components/shared/modals/LoginModal";
+import { usePhotographyDepositPercentage } from "@/src/api/features/booking";
+
+type PaymentOption = "deposit" | "custom" | "full";
 
 type ReviewStepProps = {
   service: StudioService;
@@ -25,9 +29,10 @@ type ReviewStepProps = {
   selectedPricingPackageId: string;
   selectedPricingAddonIds: string[];
   details: BookingDetails;
+  paymentAmount: number | null;
+  onPaymentAmountChange: (amount: number) => void;
   onBack: () => void;
-  onConfirm: () => Promise<void>;
-};
+onConfirm: () => void;};
 
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9B654B]";
@@ -111,6 +116,8 @@ const ReviewStep = ({
   selectedPricingPackageId,
   selectedPricingAddonIds,
   details,
+  paymentAmount,
+  onPaymentAmountChange,
   onBack,
   onConfirm,
 }: ReviewStepProps) => {
@@ -121,7 +128,9 @@ const ReviewStep = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(false);
 
-  // Always use safe arrays because booking state may not have every field yet.
+  const [paymentOption, setPaymentOption] =
+    useState<PaymentOption>("deposit");
+
   const moodIds = selectedMoods ?? [];
   const makeupIds = selectedMakeup ?? [];
   const addonIds = selectedPricingAddonIds ?? [];
@@ -131,6 +140,12 @@ const ReviewStep = ({
     isLoading: pricingLoading,
     isError: pricingError,
   } = useStudioService(service.slug);
+
+  const {
+    data: depositSetting,
+    isLoading: depositLoading,
+    isError: depositError,
+  } = usePhotographyDepositPercentage();
 
   const selectedPricingOption = pricingService?.pricingOptions?.find(
     (option) => option.id === selectedPricingOptionId,
@@ -178,35 +193,145 @@ const ReviewStep = ({
     0,
   );
 
+  // Entire booking total includes photography, add-ons and makeup.
   const total = packagePrice + addonsTotal + makeupTotal;
 
   const hasUnpricedMakeup = selectedMakeupServices.some(
     (item) => item.startingPrice === null,
   );
 
+  const depositPercentage = depositSetting?.value;
+
+  const hasValidDepositPercentage =
+    typeof depositPercentage === "number" &&
+    Number.isFinite(depositPercentage) &&
+    depositPercentage > 0 &&
+    depositPercentage <= 100;
+
+  // Minimum payment is calculated from the complete booking total.
+  const minimumDeposit =
+    hasValidDepositPercentage && !hasUnpricedMakeup
+      ? Math.round(((total * depositPercentage) / 100) * 100) / 100
+      : null;
+
   const hasUnresolvedPricing =
     !pricingLoading && (!selectedPricingOption || !selectedPackage);
 
+  // Restore the payment choice from the saved amount when possible.
+  useEffect(() => {
+    if (
+      paymentAmount === null ||
+      minimumDeposit === null ||
+      !Number.isFinite(paymentAmount)
+    ) {
+      return;
+    }
+
+    if (paymentAmount >= total) {
+      setPaymentOption("full");
+    } else if (paymentAmount > minimumDeposit) {
+      setPaymentOption("custom");
+    } else if (paymentOption !== "custom") {
+      setPaymentOption("deposit");
+    }
+  }, [paymentAmount, minimumDeposit, total]);
+
+  // Set the default amount to the minimum deposit.
+  useEffect(() => {
+    if (
+      paymentAmount === null &&
+      minimumDeposit !== null &&
+      total > 0 &&
+      !hasUnpricedMakeup
+    ) {
+      onPaymentAmountChange(minimumDeposit);
+    }
+  }, [
+    paymentAmount,
+    minimumDeposit,
+    total,
+    hasUnpricedMakeup,
+    onPaymentAmountChange,
+  ]);
+
+  const hasValidPaymentAmount =
+    minimumDeposit !== null &&
+    paymentAmount !== null &&
+    Number.isFinite(paymentAmount) &&
+    paymentAmount >= minimumDeposit &&
+    paymentAmount <= total;
+
+  const remainingBalance = hasValidPaymentAmount
+    ? Math.max(0, total - paymentAmount)
+    : total;
+
   const cannotConfirm =
-    isSubmitting || pricingLoading || pricingError || hasUnresolvedPricing;
+    isSubmitting ||
+    pricingLoading ||
+    pricingError ||
+    hasUnresolvedPricing ||
+    depositLoading ||
+    depositError ||
+    !hasValidDepositPercentage ||
+    hasUnpricedMakeup ||
+    !hasValidPaymentAmount;
 
   const packageName =
     selectedPackage?.description || selectedPackage?.name || "Not selected";
 
-  const handleSubmit = async () => {
-    if (cannotConfirm) return;
+  const handleSelectDeposit = () => {
+    if (minimumDeposit === null) return;
 
-    try {
-      setIsSubmitting(true);
-      setSubmitError(false);
-      await onConfirm();
-      router.push("/payment-choice");
-    } catch {
-      setSubmitError(true);
-    } finally {
-      setIsSubmitting(false);
+    setPaymentOption("deposit");
+    onPaymentAmountChange(minimumDeposit);
+  };
+
+  const handleSelectFullPayment = () => {
+    setPaymentOption("full");
+    onPaymentAmountChange(total);
+  };
+
+  const handleSelectCustom = () => {
+    setPaymentOption("custom");
+
+    // Start at the minimum if the existing amount is outside the custom range.
+    if (
+      minimumDeposit !== null &&
+      (paymentAmount === null ||
+        paymentAmount < minimumDeposit ||
+        paymentAmount >= total)
+    ) {
+      onPaymentAmountChange(minimumDeposit);
     }
   };
+
+  const handleCustomAmountChange = (value: string) => {
+    if (value === "") {
+      onPaymentAmountChange(0);
+      return;
+    }
+
+    const amount = Number(value);
+
+    if (Number.isFinite(amount)) {
+      onPaymentAmountChange(Math.round(amount * 100) / 100);
+    }
+  };
+
+const handleSubmit = async () => {
+  if (cannotConfirm) return;
+
+  try {
+    setIsSubmitting(true);
+    setSubmitError(false);
+
+     onConfirm();
+  } catch {
+    setSubmitError(true);
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
   const handleConfirm = () => {
     if (cannotConfirm) return;
@@ -218,6 +343,28 @@ const ReviewStep = ({
 
     setLoginOpen(true);
   };
+
+  const paymentOptions: {
+    value: PaymentOption;
+    title: string;
+    description: string;
+  }[] = [
+    {
+      value: "deposit",
+      title: `${depositPercentage ?? 20}% deposit`,
+      description: "Pay the minimum amount required to secure your booking.",
+    },
+    {
+      value: "custom",
+      title: "Choose an amount",
+      description: "Pay more than the minimum deposit, if you prefer.",
+    },
+    {
+      value: "full",
+      title: "Pay in full",
+      description: "Settle the entire booking cost now.",
+    },
+  ];
 
   return (
     <div className="anim-fade-up">
@@ -235,6 +382,7 @@ const ReviewStep = ({
         <p className="font-['Outfit'] text-sm capitalize text-[#F7F0E8]/70">
           {service.name}
         </p>
+
         <p className="mt-2 font-['Fraunces'] text-2xl font-light leading-snug sm:text-3xl">
           {selectedDate?.toLocaleDateString("en-US", {
             weekday: "long",
@@ -243,6 +391,7 @@ const ReviewStep = ({
             year: "numeric",
           }) ?? "Date not selected"}
         </p>
+
         <p className="mt-1 font-['Outfit'] text-lg">
           {selectedTime ?? "Time not selected"}
         </p>
@@ -253,7 +402,7 @@ const ReviewStep = ({
             ["Location", details.location || "To be confirmed"],
             ["Number of people", details.people || "To be confirmed"],
           ].map(([label, value]) => (
-            <div key={label as string}>
+            <div key={label}>
               <dt className="text-xs text-[#F7F0E8]/60">{label}</dt>
               <dd className="mt-1 break-words text-sm">{value}</dd>
             </div>
@@ -262,6 +411,7 @@ const ReviewStep = ({
       </div>
 
       <div className="space-y-5">
+        {/* Package */}
         {selectedPackage && (
           <Section title="Your package">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -273,6 +423,7 @@ const ReviewStep = ({
                   {selectedPricingOption?.name}
                 </p>
               </div>
+
               <p className="font-['Fraunces'] text-2xl tabular-nums text-[#9B654B]">
                 {formatPrice(selectedPackage.price)}
               </p>
@@ -285,6 +436,7 @@ const ReviewStep = ({
                   value={selectedPackage.outfitCount ?? "Not specified"}
                 />
               </div>
+
               <div className="bg-[#F1E8DE] p-4">
                 <Field
                   label="Soft copies included"
@@ -298,6 +450,7 @@ const ReviewStep = ({
                 <p className="mb-3 font-['Outfit'] text-sm font-medium text-[#2C2825]">
                   What&apos;s included
                 </p>
+
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {inclusions.map((inclusion) => (
                     <li
@@ -307,6 +460,7 @@ const ReviewStep = ({
                       <span aria-hidden="true" className="text-[#9B654B]">
                         ✓
                       </span>
+
                       <span>
                         {inclusion.name}
                         {inclusion.description && (
@@ -323,6 +477,7 @@ const ReviewStep = ({
           </Section>
         )}
 
+        {/* Selected moods */}
         {selectedMoodItems.length > 0 && (
           <Section title="Your moods">
             <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -339,6 +494,7 @@ const ReviewStep = ({
                       />
                     )}
                   </div>
+
                   <p className="mt-2 font-['Outfit'] text-xs capitalize text-[#2C2825]">
                     {mood.name}
                   </p>
@@ -348,24 +504,32 @@ const ReviewStep = ({
           </Section>
         )}
 
+        {/* Customer details */}
         <Section title="Your details">
           <dl className="grid gap-5 sm:grid-cols-2">
-            <Field label="Email address" value={details.email || "Not provided"} />
+            <Field
+              label="Email address"
+              value={details.email || "Not provided"}
+            />
+
             <Field
               label="Phone number"
               value={details.phoneNumber || "Not provided"}
             />
+
             {details.requests && (
               <Field label="Special requests" value={details.requests} wide />
             )}
+
             {details.notes && (
               <Field label="Additional notes" value={details.notes} wide />
             )}
           </dl>
         </Section>
 
+        {/* Price summary */}
         <Section title="Price summary">
-          {pricingLoading ? (
+          {pricingLoading || depositLoading ? (
             <p role="status" className="font-['Outfit'] text-sm text-[#7D7265]">
               Loading your prices...
             </p>
@@ -374,11 +538,12 @@ const ReviewStep = ({
               <ul className="divide-y divide-[#DDD4C5]">
                 {selectedPackage && (
                   <PriceLine
-                    label="Package"
+                    label="Photography package"
                     note={packageName}
                     amount={formatPrice(packagePrice)}
                   />
                 )}
+
                 {selectedAddons.map((addon) => (
                   <PriceLine
                     key={addon.id}
@@ -387,6 +552,7 @@ const ReviewStep = ({
                     amount={formatPrice(addon.price)}
                   />
                 ))}
+
                 {selectedMakeupServices.map((item) => (
                   <PriceLine
                     key={item.id}
@@ -403,8 +569,9 @@ const ReviewStep = ({
 
               <div className="mt-3 flex items-end justify-between gap-4 border-t-2 border-[#2C2825] pt-4">
                 <span className="font-['Outfit'] text-sm font-medium text-[#2C2825]">
-                  {hasUnpricedMakeup ? "Estimated total" : "Total"}
+                  {hasUnpricedMakeup ? "Estimated total" : "Total booking cost"}
                 </span>
+
                 <span className="font-['Fraunces'] text-3xl tabular-nums text-[#2C2825]">
                   {selectedPackage ? formatPrice(total) : "—"}
                 </span>
@@ -412,16 +579,224 @@ const ReviewStep = ({
 
               {hasUnpricedMakeup && (
                 <p className="mt-3 font-['Outfit'] text-xs leading-5 text-[#7D7265]">
-                  Some makeup services have no listed price. The final amount
-                  may be adjusted after confirmation.
+                  Some makeup services have no listed price. The final booking
+                  total and required initial payment will be confirmed after
+                  pricing is finalized.
                 </p>
               )}
             </>
           )}
         </Section>
+
+        {/* Payment selection */}
+        <Section title="Choose your payment amount">
+          {pricingLoading || depositLoading ? (
+            <p role="status" className="font-['Outfit'] text-sm text-[#7D7265]">
+              Calculating your payment options...
+            </p>
+          ) : hasUnpricedMakeup ? (
+            <p className="font-['Outfit'] text-sm leading-6 text-[#7D7265]">
+              Your payment options will be available once all selected services
+              have confirmed prices.
+            </p>
+          ) : minimumDeposit === null ? (
+            <p className="font-['Outfit'] text-sm text-[#7D7265]">
+              We couldn't calculate your payment options. Please try again.
+            </p>
+          ) : (
+            <>
+              <p className="mb-5 font-['Outfit'] text-sm leading-6 text-[#6F655B]">
+                You can pay the minimum deposit, choose a higher amount, or
+                settle your booking in full. The minimum amount required to
+                secure your booking is {depositPercentage}% of your total.
+              </p>
+
+              <div className="space-y-3">
+                {paymentOptions.map((option) => {
+                  const isSelected = paymentOption === option.value;
+
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => {
+                        if (option.value === "deposit") {
+                          handleSelectDeposit();
+                        } else if (option.value === "custom") {
+                          handleSelectCustom();
+                        } else {
+                          handleSelectFullPayment();
+                        }
+                      }}
+                      aria-pressed={isSelected}
+                      className={`w-full border p-4 text-left transition-colors sm:p-5 ${
+                        isSelected
+                          ? "border-[#9B654B] bg-[#F1E8DE]"
+                          : "border-[#DDD4C5] bg-[#FFFEFC] hover:border-[#B69A81]"
+                      } ${focusRing}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <span
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                            isSelected
+                              ? "border-[#9B654B]"
+                              : "border-[#BEB2A4]"
+                          }`}
+                        >
+                          {isSelected && (
+                            <span className="h-2.5 w-2.5 rounded-full bg-[#9B654B]" />
+                          )}
+                        </span>
+
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-['Outfit'] text-sm font-semibold text-[#2C2825]">
+                              {option.title}
+                            </span>
+
+                            <span className="font-['Fraunces'] text-lg tabular-nums text-[#9B654B]">
+                              {option.value === "deposit"
+                                ? formatPrice(minimumDeposit)
+                                : option.value === "full"
+                                  ? formatPrice(total)
+                                  : "Your choice"}
+                            </span>
+                          </span>
+
+                          <span className="mt-1 block font-['Outfit'] text-xs leading-5 text-[#7D7265]">
+                            {option.description}
+                          </span>
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {paymentOption === "custom" && (
+                <div className="mt-5 border border-[#DDD4C5] bg-[#FFFEFC] p-4 sm:p-5">
+                  <label
+                    htmlFor="custom-payment-amount"
+                    className="font-['Outfit'] text-sm font-medium text-[#2C2825]"
+                  >
+                    Enter the amount you want to pay
+                  </label>
+
+                  <p className="mt-1 font-['Outfit'] text-xs leading-5 text-[#7D7265]">
+                    You can enter any amount from {formatPrice(minimumDeposit)}{" "}
+                    up to {formatPrice(total)}.
+                  </p>
+
+                  <div className="mt-4 flex items-center border border-[#CDBFAE] bg-white focus-within:border-[#9B654B]">
+                    <span className="border-r border-[#DDD4C5] px-4 py-3 font-['Outfit'] text-sm text-[#7D7265]">
+                      ₦
+                    </span>
+
+                    <input
+                      id="custom-payment-amount"
+                      type="number"
+                      inputMode="decimal"
+                      min={minimumDeposit}
+                      max={total}
+                      step="0.01"
+                      value={
+                        paymentAmount !== null && paymentAmount > 0
+                          ? paymentAmount
+                          : ""
+                      }
+                      onChange={(event) =>
+                        handleCustomAmountChange(event.target.value)
+                      }
+                      placeholder={String(minimumDeposit)}
+                      className="min-w-0 flex-1 bg-transparent px-4 py-3 font-['Outfit'] text-base text-[#2C2825] outline-none placeholder:text-[#B7AA9B]"
+                    />
+                  </div>
+
+                  {paymentAmount !== null &&
+                    paymentAmount > 0 &&
+                    paymentAmount < minimumDeposit && (
+                      <p role="alert" className="mt-2 font-['Outfit'] text-xs text-red-700">
+                        Your payment must be at least {formatPrice(minimumDeposit)}.
+                      </p>
+                    )}
+
+                  {paymentAmount !== null && paymentAmount > total && (
+                    <p role="alert" className="mt-2 font-['Outfit'] text-xs text-red-700">
+                      Your payment cannot exceed the total booking cost.
+                    </p>
+                  )}
+
+                  {paymentAmount === 0 && (
+                    <p role="alert" className="mt-2 font-['Outfit'] text-xs text-red-700">
+                      Please enter a payment amount.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Selected payment breakdown */}
+              <div className="mt-6 border border-[#DDD4C5] bg-[#F1E8DE] p-5 sm:p-6">
+                <p className="font-['Outfit'] text-xs font-semibold uppercase tracking-[0.15em] text-[#7D7265]">
+                  Your payment breakdown
+                </p>
+
+                <div className="mt-4 space-y-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="font-['Outfit'] text-sm text-[#6F655B]">
+                      Total booking cost
+                    </span>
+                    <span className="font-['Outfit'] text-sm tabular-nums text-[#2C2825]">
+                      {formatPrice(total)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="font-['Outfit'] text-sm text-[#6F655B]">
+                      Minimum required payment
+                    </span>
+                    <span className="font-['Outfit'] text-sm tabular-nums text-[#2C2825]">
+                      {formatPrice(minimumDeposit)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 border-t border-[#D7CABB] pt-3">
+                    <span className="font-['Outfit'] text-sm font-semibold text-[#2C2825]">
+                      Amount you&apos;ll pay
+                    </span>
+                    <span className="font-['Fraunces'] text-2xl tabular-nums text-[#9B654B]">
+                      {hasValidPaymentAmount
+                        ? formatPrice(paymentAmount)
+                        : "—"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="font-['Outfit'] text-sm text-[#6F655B]">
+                      Remaining balance
+                    </span>
+                    <span className="font-['Outfit'] text-sm font-medium tabular-nums text-[#2C2825]">
+                      {hasValidPaymentAmount
+                        ? formatPrice(remainingBalance)
+                        : "—"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <p className="mt-4 font-['Outfit'] text-xs leading-5 text-[#7D7265]">
+                Your selected amount will be used on the next payment page.
+                Any remaining balance will still be due on your booking.
+              </p>
+            </>
+          )}
+        </Section>
       </div>
 
-      {(pricingError || hasUnresolvedPricing || submitError) && (
+      {(pricingError ||
+        hasUnresolvedPricing ||
+        depositError ||
+        (!hasValidDepositPercentage && !depositLoading) ||
+        submitError) && (
         <p
           role="alert"
           className="mt-5 border border-red-200 bg-red-50 px-5 py-4 font-['Outfit'] text-sm text-red-800"
@@ -430,7 +805,9 @@ const ReviewStep = ({
             ? "We couldn't load your pricing details. Please try again before confirming your booking."
             : hasUnresolvedPricing
               ? "Your selected package could not be found. Go back and select your package again."
-              : "Your booking wasn't submitted. Please try again."}
+              : depositError || !hasValidDepositPercentage
+                ? "We couldn't retrieve the booking deposit percentage. Please try again before confirming your booking."
+                : "Your booking wasn't submitted. Please try again."}
         </p>
       )}
 
@@ -443,6 +820,7 @@ const ReviewStep = ({
         >
           Back
         </button>
+
         <button
           type="button"
           onClick={handleConfirm}

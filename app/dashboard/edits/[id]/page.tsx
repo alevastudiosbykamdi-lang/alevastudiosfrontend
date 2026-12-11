@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -11,12 +10,21 @@ import {
   Download,
   Images,
   Loader2,
+  LockKeyhole,
+  Wallet,
 } from "lucide-react";
 
 import { useStudioGallery } from "@/src/api/features/studio-galleries";
 import { formatDate } from "@/utils/dashboard";
 
-export default function EditedGalleryDetailsPage() {
+const formatCurrency = (amount: number) =>
+  new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    maximumFractionDigits: 0,
+  }).format(amount);
+
+const EditedGalleryDetailsPage = () => {
   const params = useParams<{ id: string }>();
   const router = useRouter();
 
@@ -30,6 +38,18 @@ export default function EditedGalleryDetailsPage() {
   const [downloadError, setDownloadError] = useState("");
 
   const editedPhotos = gallery?.editedPhotos ?? [];
+  const editedPhotoCount = gallery?.editedPhotoCount ?? editedPhotos.length;
+
+  const outstandingBalance = Number(
+    gallery?.financialSummary?.totalOutstanding ?? NaN,
+  );
+
+  // If financial information is unavailable, do not expose edited photos.
+  const isPaymentComplete =
+    Number.isFinite(outstandingBalance) && outstandingBalance <= 0;
+
+  const hasEditedPhotos = Boolean(gallery?.isEdited) || editedPhotoCount > 0;
+  const hasLockedEdits = !isPaymentComplete && hasEditedPhotos;
 
   const allSelected =
     editedPhotos.length > 0 &&
@@ -188,6 +208,8 @@ export default function EditedGalleryDetailsPage() {
         Back to collections
       </button>
 
+            {isPaymentComplete && (
+
       <section className="rounded-3xl border border-[#e9e3dc] bg-white p-6 sm:p-9">
         <div className="flex flex-col justify-between gap-7 md:flex-row md:items-end">
           <div className="max-w-2xl">
@@ -195,9 +217,9 @@ export default function EditedGalleryDetailsPage() {
               Your finished collection
             </p>
 
-            <h1 className="mt-4 font-serif text-3xl leading-tight text-[black] sm:text-5xl">
-              {gallery.title || "Your studio moments"}
-            </h1>
+              <h1 className="mt-4 font-serif text-3xl leading-tight text-black sm:text-5xl">
+                {gallery.title || "Your studio moments"}
+              </h1>
 
             <p className="mt-3 text-xs text-[#887a6d]">
               {gallery.service?.name || "Studio session"}
@@ -209,28 +231,90 @@ export default function EditedGalleryDetailsPage() {
           <div className="flex gap-3">
             <div className="min-w-28 rounded-xl bg-[#f5f1ec] px-4 py-3">
               <p className="text-2xl font-semibold text-[#29251f]">
-                {editedPhotos.length}
+                {editedPhotoCount}
               </p>
               <p className="mt-1 text-[9px] uppercase tracking-[0.12em] text-[#887a6d]">
-                Photographs
+                Edited photos
               </p>
             </div>
 
-            <div className="min-w-28 rounded-xl bg-[#f5f1ec] px-4 py-3">
-              <p className="text-2xl font-semibold text-[#29251f]">
-                {selectedPhotoIds.length}
-              </p>
-              <p className="mt-1 text-[9px] uppercase tracking-[0.12em] text-[#887a6d]">
-                Selected
-              </p>
-            </div>
+              <div className="min-w-28 rounded-xl bg-[#f5f1ec] px-4 py-3">
+                <p className="text-2xl font-semibold text-[#29251f]">
+                  {selectedPhotoIds.length}
+                </p>
+                <p className="mt-1 text-[9px] uppercase tracking-[0.12em] text-[#887a6d]">
+                  Selected
+                </p>
+              </div>
           </div>
+
         </div>
       </section>
+            )}
 
-      <section>
-        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
+      {/* Payment outstanding and edited photographs exist */}
+      {hasLockedEdits && (
+        <section className="overflow-hidden rounded-3xl border border-[#e9e3dc] bg-white">
+          <div className="bg-[#29251f] px-6 py-8 text-white sm:px-9 sm:py-10">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
+              <LockKeyhole size={22} />
+            </div>
+
+            <p className="mt-6 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d8ad91]">
+              Your edits are ready
+            </p>
+
+            <h2 className="mt-3 max-w-xl font-serif text-3xl leading-tight sm:text-4xl">
+              Your photographs are waiting for you.
+            </h2>
+
+            <p className="mt-3 max-w-lg text-xs leading-6 text-white/65">
+              We've finished editing your photographs. Complete your
+              outstanding booking payment to unlock the collection and
+              download your images.
+            </p>
+          </div>
+
+          <div className="p-6 sm:p-9">
+            <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-4">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f5f1ec] text-[#9b654b]">
+                  <Wallet size={20} />
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[#887a6d]">
+                    Outstanding balance
+                  </p>
+
+                  <p className="mt-1 font-serif text-3xl text-[#29251f]">
+                    {Number.isFinite(outstandingBalance)
+                      ? formatCurrency(outstandingBalance)
+                      : "Payment information unavailable"}
+                  </p>
+
+                  <p className="mt-2 text-[11px] leading-5 text-[#887a6d]">
+                    Your edited photographs will be available once all
+                    outstanding payments have been confirmed.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2 self-start rounded-full bg-[#f5f1ec] px-4 py-2">
+                <LockKeyhole size={13} className="text-[#9b654b]" />
+                <span className="text-[10px] font-semibold text-[#6e5545]">
+                  Payment required
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Edited photos exist but payment is outstanding: show locked items */}
+      {hasLockedEdits && (
+        <section>
+          <div className="mb-6">
             <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9b654b]">
               <Images size={14} />
               Your photographs
@@ -241,108 +325,190 @@ export default function EditedGalleryDetailsPage() {
             </h2>
 
             <p className="mt-2 text-xs leading-6 text-[#887a6d]">
-              Choose your favourite photographs and download them whenever
-              you're ready.
+              {editedPhotoCount} edited{" "}
+              {editedPhotoCount === 1 ? "photograph is" : "photographs are"}{" "}
+              ready. Complete your payment to view them.
             </p>
           </div>
 
-          {editedPhotos.length > 0 && (
-            <button
-              type="button"
-              onClick={toggleAll}
-              className="inline-flex items-center gap-2 self-start rounded-full border border-[#e3d8ce] bg-white px-4 py-2.5 text-xs font-semibold text-[#6e5545] transition hover:border-[#9b654b] hover:bg-[#f8f4f0]"
-            >
-              <CheckCheck size={15} />
-              {allSelected ? "Deselect all" : "Select all"}
-            </button>
-          )}
-        </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+            {Array.from({ length: editedPhotoCount }).map((_, index) => (
+              <article
+                key={index}
+                className="relative flex aspect-[4/5] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[#e9e3dc] bg-[#f5f1ec] p-4 text-center"
+              >
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_25%,rgba(216,173,145,0.2),transparent_55%)]" />
 
-        {editedPhotos.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#d9cec3] bg-white px-6 py-20 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f5f1ec] text-[#9b654b]">
-              <Images size={24} />
+                <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl border border-[#e3d8ce] bg-white/80 text-[#9b654b]">
+                  <LockKeyhole size={20} />
+                </div>
+
+                <p className="relative mt-4 text-xs font-semibold text-[#6e5545]">
+                  Edited photograph
+                </p>
+
+                <p className="relative mt-1 text-[10px] text-[#887a6d]">
+                  {String(index + 1).padStart(2, "0")}
+                </p>
+
+                <span className="relative mt-4 rounded-full bg-white/80 px-3 py-1.5 text-[9px] font-semibold uppercase tracking-wider text-[#9b654b]">
+                  Locked
+                </span>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* No edits uploaded yet */}
+      {!hasEditedPhotos && (
+        <section className="rounded-2xl border border-dashed border-[#d9cec3] bg-white px-6 py-20 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f5f1ec] text-[#9b654b]">
+            <Images size={24} />
+          </div>
+
+          <h2 className="mt-5 font-serif text-2xl text-[#29251f]">
+            Your edited photographs aren't ready yet.
+          </h2>
+
+          <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-[#887a6d]">
+            The studio hasn't uploaded finished edits to this collection yet.
+            Once your photographs have been edited and uploaded, they'll appear
+            here.
+          </p>
+
+          {!isPaymentComplete && (
+            <p className="mx-auto mt-3 max-w-sm text-[11px] leading-5 text-[#9b654b]">
+              You also have an outstanding booking balance of{" "}
+              {Number.isFinite(outstandingBalance)
+                ? formatCurrency(outstandingBalance)
+                : "an amount we couldn't retrieve"}
+              . This will need to be settled before your finished edits can be
+              unlocked.
+            </p>
+          )}
+        </section>
+      )}
+
+      {/* Payment complete: show actual edited photographs */}
+      {isPaymentComplete && hasEditedPhotos && (
+        <section>
+          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9b654b]">
+                <Images size={14} />
+                Your photographs
+              </div>
+
+              <h2 className="mt-2 font-serif text-3xl text-[#29251f]">
+                The final edits
+              </h2>
+
+              <p className="mt-2 text-xs leading-6 text-[#887a6d]">
+                Choose your favourite photographs and download them whenever
+                you're ready.
+              </p>
             </div>
 
-            <h3 className="mt-5 font-serif text-2xl text-[#29251f]">
-              Your photographs are on their way.
-            </h3>
-
-            <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-[#887a6d]">
-              The studio hasn't uploaded any finished edits to this collection
-              yet. Please check back soon.
-            </p>
+            {editedPhotos.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleAll}
+                className="inline-flex items-center gap-2 self-start rounded-full border border-[#e3d8ce] bg-white px-4 py-2.5 text-xs font-semibold text-[#6e5545] transition hover:border-[#9b654b] hover:bg-[#f8f4f0]"
+              >
+                <CheckCheck size={15} />
+                {allSelected ? "Deselect all" : "Select all"}
+              </button>
+            )}
           </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-            {editedPhotos.map((photo, index) => {
-              const isSelected = selectedPhotoIds.includes(photo.id);
 
-              return (
-                <article
-                  key={photo.id}
-                  className={`group relative overflow-hidden rounded-2xl border bg-white transition duration-200 ${
-                    isSelected
-                      ? "border-[#9b654b] shadow-[0_0_0_1px_#9b654b]"
-                      : "border-[#e9e3dc] hover:border-[#cdb7a5]"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => togglePhoto(photo.id)}
-                    aria-pressed={isSelected}
-                    aria-label={isSelected ? "Deselect photo" : "Select photo"}
-                    className="relative block w-full overflow-hidden bg-[#f5f1ec]"
+          {editedPhotos.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#d9cec3] bg-white px-6 py-20 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f5f1ec] text-[#9b654b]">
+                <Images size={24} />
+              </div>
+
+              <h3 className="mt-5 font-serif text-2xl text-[#29251f]">
+                Your photographs are being prepared.
+              </h3>
+
+              <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-[#887a6d]">
+                Your payment is complete. The studio is preparing your edited
+                photographs. Please check back soon.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+              {editedPhotos.map((photo, index) => {
+                const isSelected = selectedPhotoIds.includes(photo.id);
+
+                return (
+                  <article
+                    key={photo.id}
+                    className={`group relative overflow-hidden rounded-2xl border bg-white transition duration-200 ${
+                      isSelected
+                        ? "border-[#9b654b] shadow-[0_0_0_1px_#9b654b]"
+                        : "border-[#e9e3dc] hover:border-[#cdb7a5]"
+                    }`}
                   >
-                    <img
-                      src={photo.imageUrl}
-                      alt={photo.caption || "Edited studio photograph"}
-                      loading="lazy"
-className="block aspect-[4/5] h-auto w-full object-cover transition duration-300 group-hover:scale-[1.02]"                    />
-
-                    <span
-                      className={`absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition ${
-                        isSelected
-                          ? "border-[#9b654b] bg-[#9b654b] text-white"
-                          : "border-white/80 bg-white/90 text-transparent sm:opacity-0 sm:group-hover:opacity-100"
-                      }`}
-                    >
-                      <Check size={15} />
-                    </span>
-
-                    <span className="absolute bottom-3 right-3 rounded-full bg-black/45 px-2.5 py-1 text-[9px] font-medium text-white">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                  </button>
-
-                  <div className="flex min-h-14 items-center justify-between gap-2 px-3 py-3">
-                    <p className="min-w-0 truncate text-[10px] leading-5 text-[#6e6258]">
-                      {photo.caption || `Photograph ${index + 1}`}
-                    </p>
-
                     <button
                       type="button"
-                      onClick={() => handleIndividualDownload(photo)}
-                      disabled={
-                        isBulkDownloading || Boolean(downloadingPhotoId)
-                      }
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f5f1ec] text-[#6e5545] transition hover:bg-[#9b654b] hover:text-white disabled:opacity-50"
-                      aria-label="Download photo"
-                      title="Download photo"
+                      onClick={() => togglePhoto(photo.id)}
+                      aria-pressed={isSelected}
+                      aria-label={isSelected ? "Deselect photo" : "Select photo"}
+                      className="relative block w-full overflow-hidden bg-[#f5f1ec]"
                     >
-                      {downloadingPhotoId === photo.id ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : (
-                        <Download size={14} />
-                      )}
+                      <img
+                        src={photo.imageUrl}
+                        alt={photo.caption || "Edited studio photograph"}
+                        loading="lazy"
+                        className="block aspect-[4/5] h-auto w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                      />
+
+                      <span
+                        className={`absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition ${
+                          isSelected
+                            ? "border-[#9b654b] bg-[#9b654b] text-white"
+                            : "border-white/80 bg-white/90 text-transparent sm:opacity-0 sm:group-hover:opacity-100"
+                        }`}
+                      >
+                        <Check size={15} />
+                      </span>
+
+                      <span className="absolute bottom-3 right-3 rounded-full bg-black/45 px-2.5 py-1 text-[9px] font-medium text-white">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
                     </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
+
+                    <div className="flex min-h-14 items-center justify-between gap-2 px-3 py-3">
+                      <p className="min-w-0 truncate text-[10px] leading-5 text-[#6e6258]">
+                        {photo.caption || `Photograph ${index + 1}`}
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => handleIndividualDownload(photo)}
+                        disabled={
+                          isBulkDownloading || Boolean(downloadingPhotoId)
+                        }
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f5f1ec] text-[#6e5545] transition hover:bg-[#9b654b] hover:text-white disabled:opacity-50"
+                        aria-label="Download photo"
+                        title="Download photo"
+                      >
+                        {downloadingPhotoId === photo.id ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : (
+                          <Download size={14} />
+                        )}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {downloadError && (
         <p className="rounded-xl border border-[#ead8d3] bg-white px-4 py-3 text-center text-xs text-[#ae5d50]">
@@ -350,7 +516,7 @@ className="block aspect-[4/5] h-auto w-full object-cover transition duration-300
         </p>
       )}
 
-      {selectedPhotoIds.length > 0 && (
+      {isPaymentComplete && selectedPhotoIds.length > 0 && (
         <div className="fixed inset-x-0 bottom-5 z-40 mx-auto w-[calc(100%-32px)] max-w-xl">
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#29251f] px-4 py-3 text-white shadow-[0_12px_40px_rgba(0,0,0,0.2)] sm:px-6">
             <div className="min-w-0">
@@ -380,4 +546,6 @@ className="block aspect-[4/5] h-auto w-full object-cover transition duration-300
       )}
     </div>
   );
-}
+};
+
+export default EditedGalleryDetailsPage;

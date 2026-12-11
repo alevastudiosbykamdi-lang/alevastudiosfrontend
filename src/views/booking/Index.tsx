@@ -1,9 +1,9 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { toast } from "sonner";
 import { ArrowLeft, CalendarDays, Plus, RotateCcw } from "lucide-react";
 
 import StepIndicator from "./StepIndicator";
@@ -29,12 +29,6 @@ import {
   getStudioBooking,
   saveStudioBooking,
 } from "@/studio-booking-storage";
-
-import {
-  createStudioBooking,
-  updateStudioBooking,
-} from "@/src/api/features/booking";
-import AlevaLoader from "../home/HomeLoader";
 
 const formatDateKey = (date: Date) => {
   const year = date.getFullYear();
@@ -70,8 +64,10 @@ const Booking = () => {
     string[]
   >([]);
 
+  // Selected payment amount
+  const [paymentAmount, setPaymentAmount] = useState<number | null>(null);
+
   const [bookingId, setBookingId] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const today = new Date();
 
@@ -81,8 +77,7 @@ const Booking = () => {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
 
-  const [details, setDetails] =
-    useState<BookingDetails>(initialBookingDetails);
+  const [details, setDetails] = useState<BookingDetails>(initialBookingDetails);
 
   const [restored, setRestored] = useState(false);
   const [showOngoingPrompt, setShowOngoingPrompt] = useState(false);
@@ -120,7 +115,7 @@ const Booking = () => {
     .filter((item) => selectedMakeup.includes(item.id))
     .reduce((total, item) => total + (item.durationMinutes ?? 0), 0);
 
-  // Put saved selections back into state.
+  // Restore saved selections.
   const restoreSelections = (
     saved: NonNullable<ReturnType<typeof getStudioBooking>>,
   ) => {
@@ -135,6 +130,8 @@ const Booking = () => {
     setSelectedPricingOptionId(saved.selectedPricingOptionId ?? "");
     setSelectedPricingPackageId(saved.selectedPricingPackageId ?? "");
     setSelectedPricingAddonIds(saved.selectedPricingAddonIds ?? []);
+
+    setPaymentAmount(saved.paymentAmount ?? null);
 
     setSelectedDate(restoredDate);
     setSelectedTime(saved.selectedTime);
@@ -157,11 +154,10 @@ const Booking = () => {
     if (saved?.bookingId) {
       setShowOngoingPrompt(true);
     } else if (saved?.serviceSlug === serviceSlug) {
-      // Reload: keep the draft and open the step in the URL,
-      // but never further than the user had actually reached.
       const requested = Number(urlStep ?? saved.step);
 
       restoreSelections(saved);
+
       setStep(
         Number.isInteger(requested)
           ? Math.max(0, Math.min(requested, saved.step))
@@ -173,13 +169,16 @@ const Booking = () => {
     }
 
     setRestored(true);
-    // Only run when the service changes, not on every step change.
+
+    // Only run when the service changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serviceSlug]);
 
   // A service without moods has one step fewer.
   useEffect(() => {
-    if (service && step > maxStep) setStep(maxStep);
+    if (service && step > maxStep) {
+      setStep(maxStep);
+    }
   }, [service, step, maxStep]);
 
   // Save the current booking selections.
@@ -195,6 +194,7 @@ const Booking = () => {
       selectedPricingOptionId,
       selectedPricingPackageId,
       selectedPricingAddonIds,
+      paymentAmount: paymentAmount ?? 0,
       selectedDate: selectedDate ? formatDateKey(selectedDate) : null,
       selectedTime,
       details,
@@ -210,6 +210,7 @@ const Booking = () => {
     selectedPricingOptionId,
     selectedPricingPackageId,
     selectedPricingAddonIds,
+    paymentAmount,
     selectedDate,
     selectedTime,
     details,
@@ -236,6 +237,8 @@ const Booking = () => {
     setSelectedPricingOptionId("");
     setSelectedPricingPackageId("");
     setSelectedPricingAddonIds([]);
+
+    setPaymentAmount(null);
 
     setSelectedDate(null);
     setSelectedTime(null);
@@ -291,16 +294,18 @@ const Booking = () => {
     );
   };
 
-  // Pricing selection handlers
+  // Pricing selection handlers.
   const handlePricingOptionChange = (id: string) => {
     setSelectedPricingOptionId(id);
     setSelectedPricingPackageId("");
     setSelectedPricingAddonIds([]);
+    setPaymentAmount(null);
   };
 
   const handlePricingPackageChange = (id: string) => {
     setSelectedPricingPackageId(id);
     setSelectedPricingAddonIds([]);
+    setPaymentAmount(null);
   };
 
   const togglePricingAddon = (id: string) => {
@@ -309,6 +314,8 @@ const Booking = () => {
         ? previous.filter((item) => item !== id)
         : [...previous, id],
     );
+
+    setPaymentAmount(null);
   };
 
   const changeMonth = (offset: number) => {
@@ -327,63 +334,26 @@ const Booking = () => {
     }));
   };
 
-  const handleConfirm = async () => {
-    if (isSubmitting || !service || !selectedDate || !selectedTime) return;
+  // Save the booking locally and proceed to payment method selection.
+  const handleConfirm = () => {
+    if (!service || !selectedDate || !selectedTime) return;
 
-    try {
-      setIsSubmitting(true);
+    saveStudioBooking({
+      serviceSlug: service.slug,
+      bookingId: bookingId ?? null,
+      step,
+      selectedMoods,
+      selectedMakeup,
+      selectedPricingOptionId,
+      selectedPricingPackageId,
+      selectedPricingAddonIds,
+      paymentAmount: paymentAmount ?? 0,
+      selectedDate: formatDateKey(selectedDate),
+      selectedTime,
+      details,
+    });
 
-      const payload = {
-        serviceId: service.id,
-
-        // Pricing selections
-        pricingOptionId: selectedPricingOptionId,
-        pricingPackageId: selectedPricingPackageId,
-        pricingAddonIds: selectedPricingAddonIds,
-
-        inspirationIds: [],
-        moodIds: selectedMoods,
-        makeupServiceIds: selectedMakeup,
-        bookingDate: formatDateKey(selectedDate),
-        bookedStartTime: selectedTime,
-        preferredLocation: details.location.trim(),
-        numberOfPeople: Number(details.people) || 1,
-        email: details.email.trim() || undefined,
-        phoneNumber: details.phoneNumber.trim() || undefined,
-        specialRequests: details.requests.trim() || null,
-        additionalNotes: details.notes.trim() || null,
-      };
-
-      const booking = bookingId
-        ? await updateStudioBooking(bookingId, payload)
-        : await createStudioBooking(payload);
-
-      setBookingId(booking.id);
-
-      saveStudioBooking({
-        serviceSlug: service.slug,
-        bookingId: booking.id,
-        step,
-        selectedMoods,
-        selectedMakeup,
-        selectedPricingOptionId,
-        selectedPricingPackageId,
-        selectedPricingAddonIds,
-        selectedDate: formatDateKey(selectedDate),
-        selectedTime,
-        details,
-      });
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Unable to submit your booking. Please try again.",
-      );
-
-      throw error;
-    } finally {
-      setIsSubmitting(false);
-    }
+    router.push("/payment-choice");
   };
 
   if (showOngoingPrompt) {
@@ -548,8 +518,7 @@ const Booking = () => {
         {step === (hasMoods ? 4 : 3) && (
           <SessionDetailsStep
             details={details}
-  service={service}
-
+            service={service}
             onChange={updateDetails}
             onBack={() => updateStep(hasMoods ? 3 : 2)}
             onContinue={() => updateStep(maxStep)}
@@ -557,20 +526,22 @@ const Booking = () => {
         )}
 
         {step === (hasMoods ? 5 : 4) && (
-         <ReviewStep
-  service={service}
-  makeupServices={makeupServices}
-  selectedDate={selectedDate}
-  selectedTime={selectedTime}
-  selectedMoods={selectedMoods}
-  selectedMakeup={selectedMakeup}
-  selectedPricingOptionId={selectedPricingOptionId}
-  selectedPricingPackageId={selectedPricingPackageId}
-  selectedPricingAddonIds={selectedPricingAddonIds}
-  details={details}
-  onBack={() => updateStep(hasMoods ? 4 : 3)}
-  onConfirm={handleConfirm}
-/>
+          <ReviewStep
+            service={service}
+            makeupServices={makeupServices}
+            selectedDate={selectedDate}
+            selectedTime={selectedTime}
+            selectedMoods={selectedMoods}
+            selectedMakeup={selectedMakeup}
+            selectedPricingOptionId={selectedPricingOptionId}
+            selectedPricingPackageId={selectedPricingPackageId}
+            selectedPricingAddonIds={selectedPricingAddonIds}
+            details={details}
+            paymentAmount={paymentAmount}
+            onPaymentAmountChange={setPaymentAmount}
+            onBack={() => updateStep(hasMoods ? 4 : 3)}
+            onConfirm={handleConfirm}
+          />
         )}
       </div>
     </div>
