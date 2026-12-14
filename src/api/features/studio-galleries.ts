@@ -13,6 +13,7 @@ export interface StudioGallerySummary {
   status: "draft" | "available" | "archived";
   selectionSubmittedAt: string | null;
   title: string | null;
+  isEdited:boolean;
   customer: {
     id: string;
     fullName: string;

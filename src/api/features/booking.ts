@@ -247,3 +247,36 @@ export const verifyStudioPaystackPayment = (reference: string) =>
   apiGet<StudioPaymentVerificationResponse>(
     `/api/payments/paystack/studio/verify/${encodeURIComponent(reference)}`,
   );
+
+export interface StudioAdditionalPaymentPayload {
+  amount: number;
+  receiptUrl: string;
+  receiptPublicId: string;
+}
+
+export interface StudioPaystackInitializationResponse {
+  paymentId: string;
+  bookingId: string;
+  amount: number;
+  reference: string;
+  accessCode: string;
+  authorizationUrl: string;
+}
+
+export const initializeExistingStudioBookingPayment = (
+  bookingId: string,
+  amount: number,
+) =>
+  apiPost<StudioPaystackInitializationResponse>(
+    `/api/payments/paystack/studio/bookings/${bookingId}/initialize`,
+    { amount },
+  );
+
+export const submitExistingStudioBookingPayment = (
+  bookingId: string,
+  payload: StudioAdditionalPaymentPayload,
+) =>
+  apiPost<StudioBookingPayment>(
+    `/api/studio/bookings/${bookingId}/payments`,
+    payload,
+  );

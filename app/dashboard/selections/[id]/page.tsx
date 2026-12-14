@@ -8,13 +8,12 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  CreditCard,
   ImageIcon,
   Send,
   AlertCircle,
   Loader2,
-  Save,
   Info,
+  CreditCard,
 } from "lucide-react";
 
 import {
@@ -30,6 +29,7 @@ import {
   useSubmitStudioGallerySelections,
 } from "@/src/api/features/studio-galleries";
 import { useStudioBookings } from "@/src/api/features/booking";
+import { PayNowButton } from "@/src/components/shared/PayNowButton";
 
 import { formatDate, formatCurrency } from "@/utils/dashboard";
 
@@ -198,10 +198,6 @@ const PhotoSelectionDetailsPage = () => {
     } catch {
       setDraftSaveError(true);
     }
-  };
-
-  const handleCompletePayment = () => {
-    // Existing payment integration placeholder.
   };
 
   if (isLoading) {
@@ -432,6 +428,32 @@ const PhotoSelectionDetailsPage = () => {
             </p>
           </button>
 
+          {/* Always-visible Pay Now section */}
+          {updatedOutstanding > 0 && (
+            <div className="border-t border-[#eee6de] bg-[#fdfaf7] px-5 py-4 sm:px-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#eee3d8] text-[#9b654b]">
+                    <CreditCard size={18} />
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-[#29251f]">
+                      Outstanding payment
+                    </p>
+                    <p className="mt-1 text-[10px] text-[#887a6d]">
+                      Complete your payment securely.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="sm:min-w-[190px]">
+                  <PayNowButton bookingId={gallery.bookingId} className="bg-[#29251f]! text-white" />
+                </div>
+              </div>
+            </div>
+          )}
+
           {isPaymentExpanded && (
             <div className="border-t border-[#eee6de] bg-[#fcfaf8] p-5 sm:p-6">
               <div className="space-y-4">
@@ -536,16 +558,7 @@ const PhotoSelectionDetailsPage = () => {
                 </div>
               </div>
 
-              {updatedOutstanding > 0 ? (
-                <button
-                  type="button"
-                  onClick={handleCompletePayment}
-                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#29251f] px-6 py-3.5 text-xs font-semibold text-white transition hover:bg-[#493b30] sm:w-auto"
-                >
-                  <CreditCard size={15} />
-                  Complete Payment
-                </button>
-              ) : (
+              {updatedOutstanding <= 0 && (
                 <div className="mt-5 flex items-center gap-2 text-xs font-semibold text-[#58734d]">
                   <CheckCircle2 size={16} />
                   Your booking is fully paid.
@@ -650,7 +663,7 @@ const PhotoSelectionDetailsPage = () => {
 
         {gallery.originalPhotos.length === 0 ? (
           <div className="flex flex-col items-center py-16 text-center">
-            <ImageIcon size={30} className="text-[#b39a85]" />
+            <ImageIcon size={30} className="text-[#b39a85}" />
 
             <h3 className="mt-4 font-serif text-lg text-[#29251f]">
               No original photos yet
@@ -667,35 +680,36 @@ const PhotoSelectionDetailsPage = () => {
               onValueChange={setActiveTab}
               className="mt-7"
             >
-             <TabsList className="grid w-full grid-cols-2 gap-1 h-12! rounded-full border border-[#e8dfd5] bg-[#f5f0e9] p-1">
-  <TabsTrigger
-    value="unselected"
-    className="group min-w-0 gap-2 rounded-full px-3 py-1 text-[11px] font-medium text-[#887a6d] transition-all hover:text-[#29251f] data-[state=active]:bg-[#29251f] data-[state=active]:text-white data-[state=active]:shadow-sm"
-  >
-    <span className="truncate">
-      <span className="hidden text-sm sm:inline">Unselected Photos</span>
-      <span className="sm:hidden">Unselected</span>
-    </span>
+              <TabsList className="grid w-full grid-cols-2 gap-1 h-12! rounded-full border border-[#e8dfd5] bg-[#f5f0e9] p-1">
+                <TabsTrigger
+                  value="unselected"
+                  className="group min-w-0 gap-2 rounded-full px-3 py-1 text-[11px] font-medium text-[#887a6d] transition-all hover:text-[#29251f] data-[state=active]:bg-[#29251f] data-[state=active]:text-white data-[state=active]:shadow-sm"
+                >
+                  <span className="truncate">
+                    <span className="hidden text-sm sm:inline">Unselected Photos</span>
+                    <span className="sm:hidden">Unselected</span>
+                  </span>
 
-    <span className="shrink-0 rounded-full bg-[#e9dfd5] px-2 py-0.5 text-[10px] font-semibold text-[#6f6154] transition-colors group-data-[state=active]:bg-white/20 group-data-[state=active]:text-white">
-      {unselectedPhotos.length}
-    </span>
-  </TabsTrigger>
+                  <span className="shrink-0 rounded-full bg-[#e9dfd5] px-2 py-0.5 text-[10px] font-semibold text-[#6f6154] transition-colors group-data-[state=active]:bg-white/20 group-data-[state=active]:text-white">
+                    {unselectedPhotos.length}
+                  </span>
+                </TabsTrigger>
 
-  <TabsTrigger
-    value="selected"
-    className="group min-w-0 gap-2 rounded-full px-3 py-1 text-[11px] font-medium text-[#887a6d] transition-all hover:text-[#29251f] data-[state=active]:bg-[#29251f] data-[state=active]:text-white data-[state=active]:shadow-sm"
-  >
-    <span className="truncate">
-      <span className="hidden text-sm sm:inline">Selected Photos</span>
-      <span className="sm:hidden">Selected</span>
-    </span>
+                <TabsTrigger
+                  value="selected"
+                  className="group min-w-0 gap-2 rounded-full px-3 py-1 text-[11px] font-medium text-[#887a6d] transition-all hover:text-[#29251f] data-[state=active]:bg-[#29251f] data-[state=active]:text-white data-[state=active]:shadow-sm"
+                >
+                  <span className="truncate">
+                    <span className="hidden text-sm sm:inline">Selected Photos</span>
+                    <span className="sm:hidden">Selected</span>
+                  </span>
 
-    <span className="shrink-0 rounded-full bg-[#e9dfd5] px-2 py-0.5 text-[10px] font-semibold text-[#6f6154] transition-colors group-data-[state=active]:bg-white/20 group-data-[state=active]:text-white">
-      {selectedPhotos.length}
-    </span>
-  </TabsTrigger>
-</TabsList>
+                  <span className="shrink-0 rounded-full bg-[#e9dfd5] px-2 py-0.5 text-[10px] font-semibold text-[#6f6154] transition-colors group-data-[state=active]:bg-white/20 group-data-[state=active]:text-white">
+                    {selectedPhotos.length}
+                  </span>
+                </TabsTrigger>
+              </TabsList>
+
               <TabsContent value="unselected" className="mt-6">
                 <div className="mb-4">
                   <h3 className="text-sm font-semibold text-[#29251f]">
@@ -756,7 +770,7 @@ const PhotoSelectionDetailsPage = () => {
                 </p>
 
                 <p className="mt-1 flex items-center gap-1 text-[10px] text-[#887a6d]">
-                  <Info size={14} className="animate-bounce"/> Review your selected photos before submitting.
+                  <Info size={14} className="animate-bounce" /> Review your selected photos before submitting.
                 </p>
               </div>
 
@@ -768,14 +782,18 @@ const PhotoSelectionDetailsPage = () => {
                   isDraftSaving ||
                   isSaving ||
                   isSubmitting ||
-                  draftSaveError
+                  !!draftSaveError
                 }
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-[#29251f] px-7 py-3.5 text-xs font-semibold text-white transition hover:bg-[#493b30] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isSubmitting ? (
+                {isDraftSaving || isSaving || isSubmitting ? (
                   <>
                     <Loader2 size={15} className="animate-spin" />
-                    Submitting your photos...
+                    {isDraftSaving
+                      ? "Saving your draft..."
+                      : isSaving
+                        ? "Saving your photos..."
+                        : "Submitting your photos..."}
                   </>
                 ) : (
                   <>

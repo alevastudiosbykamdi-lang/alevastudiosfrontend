@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useMemo } from "react";
@@ -7,7 +8,7 @@ import { ArrowUpRight, ImageIcon, Camera } from "lucide-react";
 import { useStudioGalleries } from "@/src/api/features/studio-galleries";
 import { formatDate } from "@/utils/dashboard";
 
-export default function PhotoSelectionsPage() {
+const PhotoSelectionsPage = () => {
   const router = useRouter();
 
   const {
@@ -17,10 +18,7 @@ export default function PhotoSelectionsPage() {
   } = useStudioGalleries();
 
   const availableGalleries = useMemo(
-    () =>
-      galleries.filter(
-        (gallery) => gallery.status === "available",
-      ),
+    () => galleries.filter((gallery) => gallery.status === "available"),
     [galleries],
   );
 
@@ -104,9 +102,17 @@ export default function PhotoSelectionsPage() {
                     </div>
                   )}
 
-                  <span className="absolute right-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-[9px] font-semibold text-[#9b654b]">
-                    Ready to select
-                  </span>
+                  <div className="absolute right-3 top-3 flex items-center gap-2">
+                    {gallery.isEdited && (
+                      <span className="rounded-full bg-emerald-100 px-3 py-1.5 text-[9px] font-semibold text-emerald-700 shadow-sm">
+                        Edited
+                      </span>
+                    )}
+
+                    <span className="rounded-full bg-white/90 px-3 py-1.5 text-[9px] font-semibold text-[#9b654b]">
+                      Ready to select
+                    </span>
+                  </div>
                 </div>
 
                 <div className="p-5">
@@ -120,21 +126,37 @@ export default function PhotoSelectionsPage() {
 
                   <div className="mt-4 flex items-center justify-between gap-3 text-[11px] text-[#887a6d]">
                     <span>{formatDate(gallery.bookingDate)}</span>
-                    <span>
-                      {gallery.editedPhotoCount} edited photos
-                    </span>
+                    <span>{gallery.editedPhotoCount} edited photos</span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      router.push(`/dashboard/selections/${gallery.id}`)
-                    }
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#29251f] px-4 py-3 text-[11px] font-semibold text-white transition hover:bg-[#493b30]"
-                  >
-                    Select photos
-                    <ArrowUpRight size={14} />
-                  </button>
+                  <div className="mt-5 flex flex-col gap-2">
+                    {gallery.isEdited && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          router.push(
+                            `/dashboard/edits/${gallery.id}`,
+                          )
+                        }
+                        className="flex w-full items-center justify-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                      >
+                        <ImageIcon size={14} />
+                        View edited photos
+                        <ArrowUpRight size={14} />
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        router.push(`/dashboard/selections/${gallery.id}`)
+                      }
+                      className="flex w-full items-center justify-center gap-2 rounded-full bg-[#29251f] px-4 py-3 text-[11px] font-semibold text-white transition hover:bg-[#493b30]"
+                    >
+                      Select photos
+                      <ArrowUpRight size={14} />
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}
@@ -143,4 +165,6 @@ export default function PhotoSelectionsPage() {
       </div>
     </div>
   );
-}
+};
+
+export default PhotoSelectionsPage;

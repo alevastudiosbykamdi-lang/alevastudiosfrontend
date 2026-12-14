@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -18,7 +19,7 @@ import {
 import { formatCurrency, getStatusStyle } from "@/utils/dashboard";
 import { DataTable } from "@/src/components/shared/Table";
 
-export default function DashboardBookingsPage() {
+const DashboardBookingsPage = () => {
   const router = useRouter();
 
   const {
@@ -35,17 +36,7 @@ export default function DashboardBookingsPage() {
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-
-  const filteredBookings = bookings.filter((booking) => {
-    const matchesSearch =
-      booking?.service?.name.toLowerCase().includes(search.toLowerCase()) ||
-      booking.bookingReference.toLowerCase().includes(search.toLowerCase());
-
-    const matchesStatus =
-      statusFilter === "all" || booking.status.toLowerCase() === statusFilter;
-
-    return matchesSearch && matchesStatus;
-  });
+  const [photoFilter, setPhotoFilter] = useState("all");
 
   const getBookingGallery = (bookingId: string) =>
     galleries.find(
@@ -55,6 +46,32 @@ export default function DashboardBookingsPage() {
         gallery.originalPhotoCount > 0,
     );
 
+  const filteredBookings = [...bookings]
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() -
+        new Date(a.createdAt).getTime(),
+    )
+    .filter((booking) => {
+      const matchesSearch =
+        booking?.service?.name.toLowerCase().includes(search.toLowerCase()) ||
+        booking.bookingReference.toLowerCase().includes(search.toLowerCase());
+
+      const matchesStatus =
+        statusFilter === "all" ||
+        booking.status.toLowerCase() === statusFilter;
+
+      const gallery = getBookingGallery(booking.id);
+
+      const matchesPhotos =
+        photoFilter === "all" ||
+        (photoFilter === "edited" && gallery?.isEdited === true) ||
+        (photoFilter === "uploaded" && !!gallery) ||
+        (photoFilter === "awaiting" && !gallery);
+
+      return matchesSearch && matchesStatus && matchesPhotos;
+    });
+
   const columns = [
     {
       header: "Booking",
@@ -62,7 +79,9 @@ export default function DashboardBookingsPage() {
         <div className="flex items-center gap-2">
           <img className="w-12 h-12" src={booking.items[0].imageUrl ?? ""} />
           <div>
-            <p className="mt-1 text-[10px] text-[#a39487]">#{booking.bookingReference}</p>
+            <p className="mt-1 text-[10px] text-[#a39487]">
+              #{booking.bookingReference}
+            </p>
 
             <p className="font-medium capitalize text-[#29251f]">
               {booking?.service?.name}
@@ -82,7 +101,8 @@ export default function DashboardBookingsPage() {
     },
     {
       header: "Time",
-      cell: (booking: (typeof bookings)[number]) => booking?.schedule?.startTime,
+      cell: (booking: (typeof bookings)[number]) =>
+        booking?.schedule?.startTime,
     },
     {
       header: "Amount",
@@ -110,7 +130,9 @@ export default function DashboardBookingsPage() {
           <div className="flex flex-col items-start gap-2">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-[#58734d]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#58734d]" />
-              {booking.status === 'completed' ? 'Photos edited' : 'Photos uploaded'}
+              {gallery.isEdited
+                ? "Photos edited"
+                : "Photos uploaded"}
             </span>
 
             <button
@@ -126,7 +148,9 @@ export default function DashboardBookingsPage() {
             </button>
           </div>
         ) : (
-          <span className="text-[10px] text-[#a39487]">Awaiting photos</span>
+          <span className="text-[10px] text-[#a39487]">
+            Awaiting photos
+          </span>
         );
       },
     },
@@ -154,7 +178,9 @@ export default function DashboardBookingsPage() {
       <div className="rounded-2xl border border-[#e8dfd5] bg-white p-5 sm:p-6">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-serif text-xl text-[#29251f]">All bookings</h2>
+            <h2 className="font-serif text-xl text-[#29251f]">
+              All bookings
+            </h2>
 
             <p className="mt-1 text-xs text-[#887a6d]">
               {filteredBookings.length} booking
@@ -162,7 +188,7 @@ export default function DashboardBookingsPage() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <div className="relative">
               <Search
                 size={15}
@@ -186,13 +212,29 @@ export default function DashboardBookingsPage() {
               </SelectTrigger>
 
               <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="all status">All statuses</SelectItem>
                 <SelectItem value="pending_review">Pending review</SelectItem>
                 <SelectItem value="confirmed">Confirmed</SelectItem>
                 <SelectItem value="in_progress">In progress</SelectItem>
                 <SelectItem value="completed">Completed</SelectItem>
                 <SelectItem value="cancelled">Cancelled</SelectItem>
                 <SelectItem value="rejected">Rejected</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={photoFilter}
+              onValueChange={(value) => setPhotoFilter(value ?? "all")}
+            >
+              <SelectTrigger className="h-10 w-full rounded-lg border-[#e8dfd5] text-xs sm:w-44">
+                <SelectValue placeholder="All photos" />
+              </SelectTrigger>
+
+              <SelectContent>
+                <SelectItem value="all">All photos</SelectItem>
+                <SelectItem value="edited">Edited</SelectItem>
+                <SelectItem value="uploaded">Uploaded</SelectItem>
+                <SelectItem value="awaiting">Awaiting photos</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -275,7 +317,7 @@ export default function DashboardBookingsPage() {
                           {gallery ? (
                             <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-[#58734d]">
                               <span className="h-1.5 w-1.5 rounded-full bg-[#58734d]" />
-                              Uploaded
+                              {gallery.isEdited ? "Edited" : "Uploaded"}
                             </p>
                           ) : (
                             <p className="mt-1 text-xs text-[#a39487]">
@@ -318,9 +360,6 @@ export default function DashboardBookingsPage() {
               <DataTable
                 columns={columns}
                 data={filteredBookings}
-                // onRowClick={(booking) =>
-                //   router.push(`/dashboard/selections/${booking.id}`)
-                // }
                 emptyMessage="No bookings found."
               />
             </div>
@@ -329,4 +368,6 @@ export default function DashboardBookingsPage() {
       </div>
     </div>
   );
-}
+};
+
+export default DashboardBookingsPage;

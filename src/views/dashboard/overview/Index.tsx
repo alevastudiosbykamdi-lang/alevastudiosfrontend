@@ -34,7 +34,7 @@ const DashboardPage = () => {
     today.setHours(0, 0, 0, 0);
 
     return bookings.filter((booking) => {
-      const bookingDate = getUpcomingDate(booking.schedule.date);
+      const bookingDate = getUpcomingDate(booking?.schedule?.date ?? "");
 
       return bookingDate !== null && bookingDate >= today;
     });
@@ -43,8 +43,8 @@ const DashboardPage = () => {
   const nextUpcomingBooking = useMemo(
     () =>
       [...upcomingBookings].sort((a, b) => {
-        const dateA = getUpcomingDate(a.schedule.date)?.getTime() ?? 0;
-        const dateB = getUpcomingDate(b.schedule.date)?.getTime() ?? 0;
+        const dateA = getUpcomingDate(a?.schedule?.date ?? "")?.getTime() ?? 0;
+        const dateB = getUpcomingDate(b?.schedule?.date ?? "")?.getTime() ?? 0;
 
         return dateA - dateB;
       })[0],
@@ -56,8 +56,8 @@ const DashboardPage = () => {
       [...bookings]
         .sort(
           (a, b) =>
-            new Date(b.submittedAt).getTime() -
-            new Date(a.submittedAt).getTime(),
+            new Date(b?.submittedAt ?? "").getTime() -
+            new Date(a?.submittedAt ?? "").getTime(),
         )
         .slice(0, 4),
     [bookings],

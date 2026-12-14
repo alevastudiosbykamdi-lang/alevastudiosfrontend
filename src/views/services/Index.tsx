@@ -4,6 +4,7 @@
 import { formatDuration, formatPrice } from "@/lib/utils";
 import { useStudioServices } from "@/src/api/features/services";
 import Container from "@/src/components/shared/Container";
+import ServicePageHeader from "@/src/components/shared/ServiceHeader";
 import Link from "next/link";
 
 const ServicesPage = () => {
@@ -12,24 +13,19 @@ const ServicesPage = () => {
   return (
     <Container className="min-h-screen bg-[#F7F0E8]">
       {/* Page Header */}
-      <div className="mx-auto pt-40">
-        <p className="mb-4 font-['Outfit'] text-xs font-medium uppercase tracking-[0.22em] text-[#7B6B52]">
-          Services
-        </p>
-
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <h1 className="font-serif text-4xl font-normal leading-tight text-[#2C2825] md:text-7xl lg:text-8xl lg:leading-22">
-            Experiences
-            <br />
-            crafted for you
-          </h1>
-
-          <p className="max-w-md font-['Outfit'] text-sm font-light leading-relaxed text-[#4A4540]">
-            Every session is thoughtfully tailored to tell your unique story —
-            beautifully, authentically, and always with care.
-          </p>
-        </div>
-      </div>
+  <ServicePageHeader
+  label="Photography Service"
+  title={
+    <>
+      Capture
+      <br />
+      Your Moments
+    </>
+  }
+  description="Every session is thoughtfully tailored to tell your unique story — beautifully, authentically, and always with care."
+  backHref="/services"
+  backText="Back to services"
+/>
 
       {/* Services Grid */}
       <div className="mx-auto py-10">

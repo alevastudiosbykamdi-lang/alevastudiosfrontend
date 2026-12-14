@@ -21,7 +21,7 @@ const PaymentChoicePage = () => {
   const router = useRouter();
 
   const [selectedMethod, setSelectedMethod] = useState<
-    "transfer" | "paystack" | null
+    "bank_transfer" | "paystack" | null
   >(null);
 
   const [serviceSlug, setServiceSlug] = useState("");
@@ -102,7 +102,7 @@ const PaymentChoicePage = () => {
         });
       }
 
-      if (selectedMethod === "transfer") {
+      if (selectedMethod === "bank_transfer") {
         router.push("/payment-choice/transfer");
         return;
       }
@@ -154,9 +154,9 @@ const PaymentChoicePage = () => {
         <div className="space-y-4">
           <button
             type="button"
-            onClick={() => setSelectedMethod("transfer")}
+            onClick={() => setSelectedMethod("bank_transfer")}
             className={`flex w-full items-center gap-5 border p-6 text-left transition ${
-              selectedMethod === "transfer"
+              selectedMethod === "bank_transfer"
                 ? "border-[#7B6B52] bg-[#EDE3D6]"
                 : "border-[#DDD4C5] bg-white/50 hover:border-[#9E9180]"
             }`}
@@ -167,7 +167,7 @@ const PaymentChoicePage = () => {
 
             <div className="flex-1">
               <h2 className="font-['Fraunces'] text-xl text-[#2C2825]">
-                Bank Transfer
+                Bank bank_transfer
               </h2>
               <p className="mt-1 font-['Outfit'] text-sm text-[#8A8178]">
                 Pay directly to our bank account and upload your receipt.
@@ -176,12 +176,12 @@ const PaymentChoicePage = () => {
 
             <div
               className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                selectedMethod === "transfer"
+                selectedMethod === "bank_transfer"
                   ? "border-[#7B6B52]"
                   : "border-[#C9BFB1]"
               }`}
             >
-              {selectedMethod === "transfer" && (
+              {selectedMethod === "bank_transfer" && (
                 <div className="h-2.5 w-2.5 rounded-full bg-[#7B6B52]" />
               )}
             </div>

@@ -16,6 +16,7 @@ import {
 
 import { useStudioGallery } from "@/src/api/features/studio-galleries";
 import { formatDate } from "@/utils/dashboard";
+import { PayNowButton } from "@/src/components/shared/PayNowButton";
 
 const formatCurrency = (amount: number) =>
   new Intl.NumberFormat("en-NG", {
@@ -273,6 +274,7 @@ const EditedGalleryDetailsPage = () => {
               outstanding booking payment to unlock the collection and
               download your images.
             </p>
+            <PayNowButton bookingId={gallery.bookingId} outstandingAmount={0}/>
           </div>
 
           <div className="p-6 sm:p-9">
