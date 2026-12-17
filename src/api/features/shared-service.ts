@@ -1,11 +1,10 @@
-
 import {
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { apiGet, apiPost } from "../requests/auth";
+import { apiGet, apiPatch, apiPost } from "../requests/auth";
 
 // ============================================================
 // TYPES
@@ -108,8 +107,23 @@ export interface SharedServiceAvailabilityDate {
 
 export interface SharedBookingBaseInput {
   serviceId: string;
-  availabilitySlotId: string;
+
+  // Direct date and time selection.
+  bookingDate: string;
+  startTime: string;
+
+  // Optional for backward compatibility.
+  // New shared-service submissions should not send this.
+  availabilitySlotId?: string;
+
   addonIds?: string[];
+
+  // Customer details
+  name: string;
+  email: string;
+  phone: string;
+  location: string;
+  specialRequests?: string | null;
   notes?: string | null;
 }
 
@@ -125,8 +139,7 @@ export interface CreateVideographyBookingInput
 
 export interface CreateRentalBookingInput
   extends SharedBookingBaseInput {
-  bookingDate: string;
-  startTime: string;
+  // Start time + number of hours chosen by the customer, in HH:mm.
   endTime: string;
   rentalQuantity: number;
 }
@@ -135,6 +148,10 @@ export type CreateSharedServiceBookingInput =
   | CreateMakeupBookingInput
   | CreateVideographyBookingInput
   | CreateRentalBookingInput;
+
+// Update uses the same booking fields as creation.
+export type UpdateSharedServiceBookingInput =
+  CreateSharedServiceBookingInput;
 
 // ============================================================
 // BOOKING RESPONSE TYPES
@@ -426,12 +443,24 @@ export const getCustomerSharedServiceBookingById = (
     `/api/service-bookings/${type}/${id}`,
   );
 
+// Create a new booking.
 export const createCustomerSharedServiceBooking = (
   type: SharedServiceType,
   payload: CreateSharedServiceBookingInput,
 ) =>
   apiPost<SharedServiceBooking>(
     `/api/service-bookings/${type}`,
+    payload,
+  );
+
+// Update an existing booking.
+export const updateCustomerSharedServiceBooking = (
+  type: SharedServiceType,
+  id: string,
+  payload: UpdateSharedServiceBookingInput,
+) =>
+  apiPatch<SharedServiceBooking>(
+    `/api/service-bookings/${type}/${id}`,
     payload,
   );
 
@@ -461,6 +490,7 @@ export const useCustomerSharedServiceBooking = (
     enabled: !!id,
   });
 
+// Create booking mutation.
 export const useCreateCustomerSharedServiceBooking = () => {
   const queryClient = useQueryClient();
 
@@ -485,6 +515,49 @@ export const useCreateCustomerSharedServiceBooking = () => {
       });
 
       toast.success("Booking created successfully");
+    },
+
+    onError: (error) => {
+      toast.error(errorMessage(error));
+    },
+  });
+};
+
+// Update booking mutation.
+export const useUpdateCustomerSharedServiceBooking = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      type,
+      id,
+      payload,
+    }: {
+      type: SharedServiceType;
+      id: string;
+      payload: UpdateSharedServiceBookingInput;
+    }) =>
+      updateCustomerSharedServiceBooking(
+        type,
+        id,
+        payload,
+      ),
+
+    onSuccess: (booking, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: sharedServiceKeys.bookingList(
+          variables.type,
+        ),
+      });
+
+      queryClient.invalidateQueries({
+        queryKey: sharedServiceKeys.bookingDetail(
+          variables.type,
+          variables.id,
+        ),
+      });
+
+      toast.success("Booking updated successfully");
     },
 
     onError: (error) => {
@@ -544,7 +617,9 @@ export const useSubmitSharedServiceBankTransfer = () => {
         ),
       });
 
-      toast.success("Bank transfer receipt submitted successfully");
+      toast.success(
+        "Bank transfer receipt submitted successfully",
+      );
     },
 
     onError: (error) => {

@@ -208,7 +208,7 @@ const ServiceTypePage = () => {
 
   const content = serviceContent[serviceType];
 
-  const getServiceLink = (slug: string) => `/services/${serviceType}/${slug}`;
+  const getServiceLink = (slug: string) => `/shared-service/${serviceType}/${slug}`;
 
   return (
     <Container className="min-h-screen space-y-10 py-12 pt-32">

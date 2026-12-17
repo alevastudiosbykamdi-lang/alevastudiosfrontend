@@ -1,9 +1,10 @@
+
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -26,8 +27,12 @@ import {
 } from "@/src/api/features/shared-service";
 import { DateTimePicker } from "@/src/components/shared/DatePicker";
 import Container from "@/src/components/shared/Container";
-import { getSharedServiceBooking, saveSharedServiceBooking } from "@/shared-service-booking-storage";
-
+import {
+  getSharedServiceBooking,
+  saveSharedServiceBooking,
+} from "@/shared-service-booking-storage";
+import { useAuth } from "@/src/providers/query-provider";
+import LoginModal from "@/src/components/shared/modals/LoginModal";
 const formatPrice = (price: number) =>
   new Intl.NumberFormat("en-NG", {
     style: "currency",
@@ -48,6 +53,8 @@ const typeContent: Record<
     locationLabel: string;
     locationPlaceholder: string;
     intro: string;
+    quantityLabel: string;
+    priceLabel: string;
   }
 > = {
   makeup: {
@@ -56,6 +63,8 @@ const typeContent: Record<
     locationPlaceholder: "Where would you like your makeup done?",
     intro:
       "Tell us a little about your plans so we can prepare the perfect makeup experience for you.",
+    quantityLabel: "Number of people",
+    priceLabel: "Price per person",
   },
   videography: {
     label: "Videography",
@@ -63,6 +72,8 @@ const typeContent: Record<
     locationPlaceholder: "Where will the filming take place?",
     intro:
       "Tell us a little about your plans so we can capture your moments beautifully.",
+    quantityLabel: "Number of hours",
+    priceLabel: "Price per hour",
   },
   rentals: {
     label: "Rentals",
@@ -70,6 +81,8 @@ const typeContent: Record<
     locationPlaceholder: "Where will the rental be used?",
     intro:
       "Tell us a little about your plans so we can get your rental ready.",
+    quantityLabel: "Number of hours",
+    priceLabel: "Price per hour",
   },
 };
 
@@ -107,18 +120,21 @@ const SectionCard = ({
 );
 
 const MakeupBookingContent = () => {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const slug = searchParams.get("service") || "";
-
-  // The service type comes from the URL (?type=makeup|videography|rentals).
-  // Older links without a type fall back to makeup.
+const { isAuthenticated } = useAuth();
+const [loginOpen, setLoginOpen] = useState(false);
   const typeParam = searchParams.get("type");
+
   const serviceType: SharedServiceType = validServiceTypes.includes(
     typeParam as SharedServiceType,
   )
     ? (typeParam as SharedServiceType)
     : "makeup";
+
   const content = typeContent[serviceType];
+  const isMakeup = serviceType === "makeup";
 
   const {
     data: service,
@@ -132,26 +148,27 @@ const MakeupBookingContent = () => {
   const [bookingDate, setBookingDate] = useState("");
   const [bookingTime, setBookingTime] = useState("");
   const [location, setLocation] = useState("");
-  const [numberOfPeople, setNumberOfPeople] = useState(1);
+  const [quantity, setQuantity] = useState(1);
   const [specialRequests, setSpecialRequests] = useState("");
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
 
   const [loadedSlug, setLoadedSlug] = useState("");
+  const [isContinuing, setIsContinuing] = useState(false);
 
   const activeAddons =
     service?.addons?.filter((addon) => addon.isActive) ?? [];
 
   const selectedAddonItems = activeAddons.filter((addon) =>
-    selectedAddons.includes(addon.id)
+    selectedAddons.includes(addon.id),
   );
 
   const addonsTotal = selectedAddonItems.reduce(
     (total, addon) => total + addon.price,
-    0
+    0,
   );
 
   const estimatedTotal =
-    (service?.startingPrice ?? 0) * numberOfPeople + addonsTotal;
+    (service?.startingPrice ?? 0) * quantity + addonsTotal;
 
   const hasPrice = service?.startingPrice !== null;
 
@@ -175,7 +192,7 @@ const MakeupBookingContent = () => {
       setBookingDate(savedBooking.selectedDate ?? "");
       setBookingTime(savedBooking.selectedTime ?? "");
 
-      setNumberOfPeople(savedBooking.quantity ?? 1);
+      setQuantity(savedBooking.quantity ?? 1);
       setSelectedAddons(savedBooking.selectedAddons ?? []);
     } else {
       setName("");
@@ -185,7 +202,7 @@ const MakeupBookingContent = () => {
       setSpecialRequests("");
       setBookingDate("");
       setBookingTime("");
-      setNumberOfPeople(1);
+      setQuantity(1);
       setSelectedAddons([]);
     }
 
@@ -197,12 +214,13 @@ const MakeupBookingContent = () => {
     if (!slug || loadedSlug !== slug || !service) return;
 
     saveSharedServiceBooking({
+      serviceId: service.id,
       serviceSlug: service.slug,
       serviceType,
       step: 1,
 
       selectedAddons,
-      quantity: numberOfPeople,
+      quantity,
 
       selectedDate: bookingDate || null,
       selectedTime: bookingTime || null,
@@ -229,7 +247,7 @@ const MakeupBookingContent = () => {
     specialRequests,
     bookingDate,
     bookingTime,
-    numberOfPeople,
+    quantity,
     selectedAddons,
     estimatedTotal,
     hasPrice,
@@ -239,16 +257,43 @@ const MakeupBookingContent = () => {
     setSelectedAddons((current) =>
       current.includes(addonId)
         ? current.filter((id) => id !== addonId)
-        : [...current, addonId]
+        : [...current, addonId],
     );
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
 
-    // Booking submission will be connected after confirming
-    // the booking endpoint and payload.
-  };
+  if (!service || isContinuing) return;
+
+  // Save the latest booking details before authentication/navigation.
+  saveSharedServiceBooking({
+    serviceId: service.id,
+    serviceSlug: service.slug,
+    serviceType,
+    step: 1,
+    selectedAddons,
+    quantity,
+    selectedDate: bookingDate || null,
+    selectedTime: bookingTime || null,
+    totalAmount: hasPrice ? estimatedTotal : undefined,
+    details: {
+      name,
+      email,
+      phone,
+      location,
+      specialRequests,
+    },
+  });
+
+  if (isAuthenticated) {
+    setIsContinuing(true);
+    router.push("/shared-service/payment");
+    return;
+  }
+
+  setLoginOpen(true);
+};
 
   if (isLoading) {
     return (
@@ -275,7 +320,7 @@ const MakeupBookingContent = () => {
         </p>
 
         <Link
-          href={`/services/${serviceType}`}
+          href={`/shared-service/${serviceType}`}
           className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#29251f] px-7 py-3.5 text-sm font-medium text-white transition hover:bg-[#40382f]"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -289,7 +334,7 @@ const MakeupBookingContent = () => {
     <Container className="min-h-screen bg-[#fcfaf8] py-20 pb-28 lg:pb-0">
       <div className="py-8 md:py-14">
         <Link
-          href={`/services/${serviceType}/${service.slug}`}
+          href={`/shared-service/${serviceType}/${service.slug}`}
           className="inline-flex items-center gap-2 rounded-full bg-[#f7f0e8] px-4 py-2 text-xs font-medium text-[#77716b] transition-colors hover:bg-[#f0e5d8] hover:text-[#9b654b]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -314,7 +359,6 @@ const MakeupBookingContent = () => {
         <form onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_390px] lg:gap-12">
             <div className="space-y-6">
-              {/* Personal information */}
               <SectionCard
                 step="01"
                 title="Your details"
@@ -370,11 +414,10 @@ const MakeupBookingContent = () => {
                 </div>
               </SectionCard>
 
-              {/* Booking information */}
               <SectionCard
                 step="02"
                 title="Your booking"
-                description="When, where and for how many."
+                description="When, where and for how long."
               >
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div className="sm:col-span-2">
@@ -382,6 +425,7 @@ const MakeupBookingContent = () => {
                       Preferred date and time
                     </Label>
 
+                    {/* Existing picker intentionally unchanged. */}
                     <DateTimePicker
                       className="mt-3"
                       date={bookingDate}
@@ -416,44 +460,49 @@ const MakeupBookingContent = () => {
 
                   <div className="sm:col-span-2">
                     <Label className="text-xs text-[#5f5750]">
-                      Number of people
+                      {content.quantityLabel}
                     </Label>
 
                     <div className="mt-2 inline-flex items-center gap-1 rounded-full border border-[#e8e1da] bg-[#fdfbf9] p-1">
                       <button
                         type="button"
-                        aria-label="Decrease number of people"
+                        aria-label={`Decrease ${content.quantityLabel.toLowerCase()}`}
                         onClick={() =>
-                          setNumberOfPeople((current) =>
-                            Math.max(1, current - 1)
-                          )
+                          setQuantity((current) => Math.max(1, current - 1))
                         }
-                        disabled={numberOfPeople <= 1}
+                        disabled={quantity <= 1}
                         className="flex h-10 w-10 items-center justify-center rounded-full text-[#29251f] transition hover:bg-[#f7f0e8] disabled:opacity-40 disabled:hover:bg-transparent"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
 
                       <span className="w-12 text-center text-sm font-semibold text-[#29251f]">
-                        {numberOfPeople}
+                        {quantity}
                       </span>
 
                       <button
                         type="button"
-                        aria-label="Increase number of people"
+                        aria-label={`Increase ${content.quantityLabel.toLowerCase()}`}
                         onClick={() =>
-                          setNumberOfPeople((current) => current + 1)
+                          setQuantity((current) => current + 1)
                         }
                         className="flex h-10 w-10 items-center justify-center rounded-full text-[#29251f] transition hover:bg-[#f7f0e8]"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
                     </div>
+
+                    {!isMakeup && (
+                      <p className="mt-2 text-xs text-[#8a837c]">
+                        Your booking will run for {quantity}{" "}
+                        {quantity === 1 ? "hour" : "hours"} from your selected
+                        start time.
+                      </p>
+                    )}
                   </div>
                 </div>
               </SectionCard>
 
-              {/* Add-ons */}
               {activeAddons.length > 0 && (
                 <SectionCard
                   step="03"
@@ -511,7 +560,6 @@ const MakeupBookingContent = () => {
                 </SectionCard>
               )}
 
-              {/* Additional information */}
               <SectionCard
                 step={activeAddons.length > 0 ? "04" : "03"}
                 title="Additional information"
@@ -534,7 +582,6 @@ const MakeupBookingContent = () => {
               </SectionCard>
             </div>
 
-            {/* Booking summary */}
             <aside>
               <div className="overflow-hidden rounded-3xl border border-[#eee6de] bg-white shadow-lg shadow-[#9b654b]/5 lg:sticky lg:top-8">
                 {service.images?.[0] && (
@@ -574,7 +621,9 @@ const MakeupBookingContent = () => {
 
                   <div className="mt-6 space-y-4 rounded-2xl bg-[#fbf7f2] p-5">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-[#77716b]">Price per person</span>
+                      <span className="text-[#77716b]">
+                        {content.priceLabel}
+                      </span>
 
                       <span className="text-[#29251f]">
                         {hasPrice
@@ -584,11 +633,11 @@ const MakeupBookingContent = () => {
                     </div>
 
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-[#77716b]">Number of people</span>
-
-                      <span className="text-[#29251f]">
-                        {numberOfPeople}
+                      <span className="text-[#77716b]">
+                        {content.quantityLabel}
                       </span>
+
+                      <span className="text-[#29251f]">{quantity}</span>
                     </div>
 
                     {selectedAddonItems.map((addon) => (
@@ -622,20 +671,27 @@ const MakeupBookingContent = () => {
 
                   <button
                     type="submit"
-                    className="mt-7 h-12 w-full cursor-pointer rounded-full bg-[#29251f] text-sm text-white opacity-60"
+                    disabled={isContinuing}
+                    className="mt-7 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#29251f] text-sm font-medium text-white transition hover:bg-[#40382f] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Continue with booking
+                    {isContinuing ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Continuing...
+                      </>
+                    ) : (
+                      "Continue with booking"
+                    )}
                   </button>
 
                   <p className="mt-4 text-center text-[11px] text-[#8a837c]">
-                    Booking submission will be connected next.
+                    You'll review your booking before completing payment.
                   </p>
                 </div>
               </div>
             </aside>
           </div>
 
-          {/* Mobile total bar */}
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#eee6de] bg-white/95 px-5 py-3 backdrop-blur-md lg:hidden">
             <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
               <div>
@@ -650,15 +706,27 @@ const MakeupBookingContent = () => {
 
               <Button
                 type="submit"
-                disabled
+                disabled={isContinuing}
                 className="h-11 rounded-full bg-[#29251f] px-6 text-sm hover:bg-[#9b654b]"
               >
-                Continue
+                {isContinuing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  "Continue"
+                )}
               </Button>
             </div>
           </div>
         </form>
       </div>
+      <LoginModal
+  open={loginOpen}
+  onOpenChange={setLoginOpen}
+  onSuccess={() => {
+    setLoginOpen(false);
+    router.push("/shared-service/payment");
+  }}
+/>
     </Container>
   );
 };

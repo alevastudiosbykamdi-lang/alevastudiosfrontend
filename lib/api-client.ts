@@ -35,6 +35,12 @@ export async function apiClient<T>(
       !isAuthSessionEndpoint(endpoint) &&
       (isProtectedApiRequest(endpoint, requestOptions.method) || authStorage.getToken())
     ) {
+      console.error("AUTH 401 REDIRECT", {
+  endpoint,
+  method: requestOptions.method ?? "GET",
+  hasToken: Boolean(authStorage.getToken()),
+  response: data,
+});
       clearSessionAndRedirectToLogin();
     }
     throw new Error(data.message || "Something went wrong");

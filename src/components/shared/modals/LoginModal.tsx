@@ -1,340 +1,3 @@
-// "use client";
-
-// import { useEffect, useRef, useState } from "react";
-// import {
-//   Dialog,
-//   DialogContent,
-//   DialogHeader,
-//   DialogTitle,
-//   DialogDescription,
-// } from "@/src/components/ui/dialog";
-// import { ArrowLeft, Loader2 } from "lucide-react";
-// import { useMutation } from "@tanstack/react-query";
-// import { authStorage } from "@/lib/auth-storage";
-// import Image from "next/image";
-// import { toast } from "sonner";
-// import Link from "next/link";
-// import { requestCode, verifyCode } from "@/src/api/features/auth";
-// import { syncGuestCartToServer } from "@/src/hooks/SyncGuestTOCart";
-
-// type ModalView = "email" | "code";
-
-// const RESEND_SECONDS = 60;
-
-// interface LoginModalProps {
-//   open: boolean;
-//   onOpenChange: (open: boolean) => void;
-// }
-
-// const LoginModal = ({ open, onOpenChange }: LoginModalProps) => {
-//   const [view, setView] = useState<ModalView>("email");
-//   const [email, setEmail] = useState("");
-//   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
-//   const [countdown, setCountdown] = useState(0);
-//   const [acceptedTerms, setAcceptedTerms] = useState(false);
-//   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
-
-//   useEffect(() => {
-//     if (countdown <= 0) return;
-
-//     const timer = setInterval(() => {
-//       setCountdown((c) => Math.max(0, c - 1));
-//     }, 1000);
-
-//     return () => clearInterval(timer);
-//   }, [countdown]);
-
-//   const requestCodeMutation = useMutation({
-//     mutationFn: requestCode,
-
-//     onSuccess: () => {
-//       setView("code");
-//       setDigits(["", "", "", "", "", ""]);
-//       setCountdown(RESEND_SECONDS);
-
-//       setTimeout(() => inputRefs.current[0]?.focus(), 0);
-//     },
-
-//     onError: (error) => {
-//       toast.error(
-//         error instanceof Error
-//           ? error.message
-//           : "Couldn't send code, please try again"
-//       );
-//     },
-//   });
-
-//   const verifyCodeMutation = useMutation({
-//     mutationFn: verifyCode,
-
-//     onSuccess: async (response) => {
-//       authStorage.setToken(response.accessToken, response.user);
-//       await syncGuestCartToServer();
-
-//       onOpenChange(false);
-//       // window.location.href =
-//       //   window.location.pathname + window.location.search;
-
-
-//     },
-
-//     onError: (error) => {
-//       toast.error(
-//         error instanceof Error ? error.message : "Invalid or expired code"
-//       );
-
-//       setDigits(["", "", "", "", "", ""]);
-//       inputRefs.current[0]?.focus();
-//     },
-//   });
-
-//   const handleSendCode = (event: React.FormEvent) => {
-//     event.preventDefault();
-
-//     if (!email.trim()) return;
-
-//     requestCodeMutation.mutate({ email });
-//   };
-
-//   const handleDigitChange = (index: number, value: string) => {
-//     const cleaned = value.replace(/\D/g, "").slice(0, 1);
-
-//     const next = [...digits];
-//     next[index] = cleaned;
-//     setDigits(next);
-
-//     if (cleaned && index < digits.length - 1) {
-//       inputRefs.current[index + 1]?.focus();
-//     }
-
-//     const fullCode = next.join("");
-
-//     if (fullCode.length === digits.length) {
-//       verifyCodeMutation.mutate({
-//         email,
-//         code: fullCode,
-//       });
-//     }
-//   };
-
-//   const handleDigitKeyDown = (
-//     index: number,
-//     event: React.KeyboardEvent<HTMLInputElement>
-//   ) => {
-//     if (event.key === "Backspace" && !digits[index] && index > 0) {
-//       inputRefs.current[index - 1]?.focus();
-//     }
-//   };
-
-//   const handleDigitPaste = (
-//     event: React.ClipboardEvent<HTMLInputElement>
-//   ) => {
-//     event.preventDefault();
-
-//     const pasted = event.clipboardData
-//       .getData("text")
-//       .replace(/\D/g, "")
-//       .slice(0, digits.length);
-
-//     if (!pasted) return;
-
-//     const next = [...digits];
-
-//     for (let i = 0; i < pasted.length; i++) {
-//       next[i] = pasted[i];
-//     }
-
-//     setDigits(next);
-
-//     inputRefs.current[
-//       Math.min(pasted.length, digits.length - 1)
-//     ]?.focus();
-
-//     if (pasted.length === digits.length) {
-//       verifyCodeMutation.mutate({
-//         email,
-//         code: pasted,
-//       });
-//     }
-//   };
-
-//   const handleResend = () => {
-//     if (countdown > 0) return;
-
-//     requestCodeMutation.mutate({ email });
-//   };
-
-//   const handleClose = (nextOpen: boolean) => {
-//     onOpenChange(nextOpen);
-
-//     if (!nextOpen) {
-//       setView("email");
-//       setEmail("");
-//       setDigits(["", "", "", "", "", ""]);
-//       setCountdown(0);
-//     }
-//   };
-
-//   return (
-//     <Dialog open={open} onOpenChange={handleClose}>
-//       <DialogContent className="md:min-w-112 w-full rounded-3xl border-0 bg-white p-4 md:p-8 shadow-2xl">
-//         {view === "email" && (
-//         <>
-//         <DialogHeader>
-//           <DialogTitle className="font-(--font-prata) text-3xl text-black">
-//             Welcome back
-//           </DialogTitle>
-      
-//           <DialogDescription className="mt-2 text-sm leading-6 text-gray-500">
-//             Enter your email and we'll send you a login code.
-//           </DialogDescription>
-//         </DialogHeader>
-      
-//         <form onSubmit={handleSendCode} className="mt-7 space-y-5">
-//           <div>
-//             <label className="mb-2 block text-sm font-sans font-medium text-black">
-//               Email
-//             </label>
-      
-//             <input
-//               type="email"
-//               name="email"
-//               required
-//               autoFocus
-//               placeholder="you@example.com"
-//               value={email}
-//               onChange={(e) => setEmail(e.target.value)}
-//               className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] px-4 text-sm outline-none transition focus:border-black"
-//             />
-//           </div>
-      
-//           <div className="flex items-start gap-3">
-//             <input
-//               id="accept-terms"
-//               type="checkbox"
-//               checked={acceptedTerms}
-//               onChange={(e) => setAcceptedTerms(e.target.checked)}
-//               required
-//               className="mt-1 h-4 w-4 accent-[#A56423]"
-//             />
-      
-//             <label htmlFor="accept-terms" className="text-sm font-sans text-black">
-//               I have read and agree to the{" "}
-//               <Link href="/terms" target="_blank" className="font-semibold text-[blue] text-xs underline">
-//                 Terms and Conditions
-//               </Link>{" "}
-//               and{" "}
-//               <Link href="/privacy" target="_blank" className="font-semibold text-[blue] text-xs underline">
-//                 Privacy Policy
-//               </Link>
-//               .
-//             </label>
-//           </div>
-      
-//           <button
-//             type="submit"
-//             disabled={
-//               requestCodeMutation.isPending ||
-//               !acceptedTerms ||
-//               !email.trim() ||
-//               !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-//             }            className="flex h-12 w-full items-center justify-center rounded-full bg-black text-sm font-medium text-white transition-all duration-300 hover:bg-black/85 disabled:opacity-60"
-//           >
-//             {requestCodeMutation.isPending ? (
-//               <Loader2 className="animate-spin" />
-//             ) : (
-//               "Send Code"
-//             )}
-//           </button>
-//         </form>
-//       </>
-//         )}
-
-//         {view === "code" && (
-//           <>
-//             <button
-//               type="button"
-//               onClick={() => setView("email")}
-//               className="mb-6 flex items-center gap-2 text-sm text-gray-500 transition-colors hover:text-black"
-//             >
-//               <ArrowLeft size={16} />
-//               Back
-//             </button>
-
-//             <DialogHeader>
-//               <DialogTitle className="font-(--font-prata) text-3xl text-black">
-//                 Enter your code
-//               </DialogTitle>
-
-//               <DialogDescription className="mt-2 text-sm leading-6 text-gray-500">
-//                 We sent a 6-digit code to{" "}
-//                 <span className="font-medium text-black">
-//                   {email}
-//                 </span>
-//                 .
-//               </DialogDescription>
-//             </DialogHeader>
-
-//             <div className="mt-7 flex justify-between overflow-auto gap-1 md:gap-3">
-//               {digits.map((digit, index) => (
-//                 <input
-//                   key={index}
-//                   ref={(el) => {
-//                     inputRefs.current[index] = el;
-//                   }}
-//                   type="text"
-//                   inputMode="numeric"
-//                   maxLength={1}
-//                   value={digit}
-//                   disabled={verifyCodeMutation.isPending}
-//                   onChange={(e) =>
-//                     handleDigitChange(index, e.target.value)
-//                   }
-//                   onKeyDown={(e) =>
-//                     handleDigitKeyDown(index, e)
-//                   }
-//                   onPaste={handleDigitPaste}
-//                   className="h-10 md:h-12 w-10 md:w-12 rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] text-center text-xl font-semibold outline-none transition focus:border-black disabled:opacity-60"
-//                 />
-//               ))}
-//             </div>
-
-//             {verifyCodeMutation.isPending && (
-//               <div className="mt-4 flex justify-center">
-//                 <Loader2
-//                   className="animate-spin text-gray-400"
-//                   size={18}
-//                 />
-//               </div>
-//             )}
-
-//             <div className="mt-6 text-center text-sm text-gray-500">
-//               {countdown > 0 ? (
-//                 <span>Resend code in {countdown}s</span>
-//               ) : (
-//                 <button
-//                   type="button"
-//                   onClick={handleResend}
-//                   disabled={requestCodeMutation.isPending}
-//                   className="font-medium text-black underline underline-offset-4 disabled:opacity-60"
-//                 >
-//                   {requestCodeMutation.isPending
-//                     ? "Sending..."
-//                     : "Resend code"}
-//                 </button>
-//               )}
-//             </div>
-//           </>
-//         )}
-//       </DialogContent>
-//     </Dialog>
-//   );
-// };
-
-// export default LoginModal;
-
-
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -354,7 +17,11 @@ import { syncGuestCartToServer } from "@/src/hooks/SyncGuestTOCart";
 
 type ModalView = "email" | "code";
 
+const CODE_LENGTH = 6;
 const RESEND_SECONDS = 60;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const emptyDigits = () => Array<string>(CODE_LENGTH).fill("");
 
 interface LoginModalProps {
   open: boolean;
@@ -362,39 +29,51 @@ interface LoginModalProps {
   onSuccess?: () => Promise<void> | void;
 }
 
-const LoginModal = ({
-  open,
-  onOpenChange,
-  onSuccess,
-}: LoginModalProps) => {
+const LoginModal = ({ open, onOpenChange, onSuccess }: LoginModalProps) => {
   const [view, setView] = useState<ModalView>("email");
   const [email, setEmail] = useState("");
-  const [digits, setDigits] = useState(["", "", "", "", "", ""]);
+  const [sentTo, setSentTo] = useState(""); // email the current code was sent to
+  const [digits, setDigits] = useState<string[]>(emptyDigits);
   const [countdown, setCountdown] = useState(0);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
+  const trimmedEmail = email.trim();
+  const isEmailValid = EMAIL_REGEX.test(trimmedEmail);
+
+  // Reset everything whenever the modal closes (user closes it, parent closes
+  // it, or it closes after a successful login).
+  useEffect(() => {
+    if (!open) {
+      setView("email");
+      setEmail("");
+      setSentTo("");
+      setDigits(emptyDigits());
+      setCountdown(0);
+      setAcceptedTerms(false);
+    }
+  }, [open]);
+
+  // Resend countdown: one timeout per tick.
   useEffect(() => {
     if (countdown <= 0) return;
-
-    const timer = setInterval(() => {
-      setCountdown((c) => Math.max(0, c - 1));
-    }, 1000);
-
-    return () => clearInterval(timer);
+    const timer = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
   }, [countdown]);
+
+  const focusInput = (index: number) => {
+    setTimeout(() => inputRefs.current[index]?.focus(), 0);
+  };
 
   const requestCodeMutation = useMutation({
     mutationFn: requestCode,
-
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      setSentTo(variables.email);
       setView("code");
-      setDigits(["", "", "", "", "", ""]);
+      setDigits(emptyDigits());
       setCountdown(RESEND_SECONDS);
-
-      setTimeout(() => inputRefs.current[0]?.focus(), 0);
+      focusInput(0);
     },
-
     onError: (error) => {
       toast.error(
         error instanceof Error
@@ -404,61 +83,111 @@ const LoginModal = ({
     },
   });
 
-  const verifyCodeMutation = useMutation({
-    mutationFn: verifyCode,
+  // const verifyCodeMutation = useMutation({
+  //   mutationFn: verifyCode,
+  //   onSuccess: async () => {
+  //     // The user is authenticated at this point, so a cart sync failure
+  //     // must not block the login.
+  //     try {
+  //       await syncGuestCartToServer();
+  //     } catch {
+  //       toast.error("We couldn't merge your guest cart");
+  //     }
 
-    onSuccess: async (response) => {
-      try {
-        await syncGuestCartToServer();
+  //     onOpenChange(false);
 
-        onOpenChange(false);
-        await onSuccess?.();
-      } catch (error) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "Something went wrong after login"
-        );
-      }
-    },
+  //     try {
+  //       await onSuccess?.();
+  //     } catch (error) {
+  //       toast.error(
+  //         error instanceof Error
+  //           ? error.message
+  //           : "Something went wrong after login"
+  //       );
+  //     }
+  //   },
+  //   onError: (error) => {
+  //     toast.error(
+  //       error instanceof Error ? error.message : "Invalid or expired code"
+  //     );
+  //     setDigits(emptyDigits());
+  //     // Inputs are still disabled during this render, so defer the focus.
+  //     focusInput(0);
+  //   },
+  // });
+const verifyCodeMutation = useMutation({
+  mutationFn: verifyCode,
 
-    onError: (error) => {
+  onSuccess: async () => {
+    onOpenChange(false);
+    try {
+      await onSuccess?.();
+    } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Invalid or expired code"
+        error instanceof Error
+          ? error.message
+          : "Something went wrong after login"
       );
+    }
+  },
 
-      setDigits(["", "", "", "", "", ""]);
-      inputRefs.current[0]?.focus();
-    },
-  });
+  onError: (error) => {
+    toast.error(
+      error instanceof Error ? error.message : "Invalid or expired code"
+    );
 
+    setDigits(emptyDigits());
+    focusInput(0);
+  },
+});
   const handleSendCode = (event: React.FormEvent) => {
     event.preventDefault();
 
-    if (!email.trim()) return;
+    if (!isEmailValid || !acceptedTerms || requestCodeMutation.isPending) {
+      return;
+    }
 
-    requestCodeMutation.mutate({ email });
+    // Going back and re-submitting the same email during the cooldown:
+    // just return to the code screen instead of sending another code.
+    if (countdown > 0 && trimmedEmail === sentTo) {
+      setView("code");
+      focusInput(0);
+      return;
+    }
+
+    requestCodeMutation.mutate({ email: trimmedEmail });
+  };
+
+  // Writes a string of digits into the inputs starting at `start`,
+  // used for typing, pasting and SMS/email autofill.
+  const fillDigits = (start: number, raw: string) => {
+    if (verifyCodeMutation.isPending) return;
+
+    const incoming = raw.replace(/\D/g, "");
+    const next = [...digits];
+
+    if (!incoming) {
+      next[start] = "";
+      setDigits(next);
+      return;
+    }
+
+    for (let i = 0; i < incoming.length && start + i < CODE_LENGTH; i++) {
+      next[start + i] = incoming[i];
+    }
+    setDigits(next);
+
+    const lastFilled = Math.min(start + incoming.length, CODE_LENGTH - 1);
+    inputRefs.current[lastFilled]?.focus();
+
+    const fullCode = next.join("");
+    if (fullCode.length === CODE_LENGTH) {
+      verifyCodeMutation.mutate({ email: sentTo, code: fullCode });
+    }
   };
 
   const handleDigitChange = (index: number, value: string) => {
-    const cleaned = value.replace(/\D/g, "").slice(0, 1);
-
-    const next = [...digits];
-    next[index] = cleaned;
-    setDigits(next);
-
-    if (cleaned && index < digits.length - 1) {
-      inputRefs.current[index + 1]?.focus();
-    }
-
-    const fullCode = next.join("");
-
-    if (fullCode.length === digits.length) {
-      verifyCodeMutation.mutate({
-        email,
-        code: fullCode,
-      });
-    }
+    fillDigits(index, value);
   };
 
   const handleDigitKeyDown = (
@@ -470,58 +199,18 @@ const LoginModal = ({
     }
   };
 
-  const handleDigitPaste = (
-    event: React.ClipboardEvent<HTMLInputElement>
-  ) => {
+  const handleDigitPaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
     event.preventDefault();
-
-    const pasted = event.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, digits.length);
-
-    if (!pasted) return;
-
-    const next = [...digits];
-
-    for (let i = 0; i < pasted.length; i++) {
-      next[i] = pasted[i];
-    }
-
-    setDigits(next);
-
-    inputRefs.current[
-      Math.min(pasted.length, digits.length - 1)
-    ]?.focus();
-
-    if (pasted.length === digits.length) {
-      verifyCodeMutation.mutate({
-        email,
-        code: pasted,
-      });
-    }
+    fillDigits(0, event.clipboardData.getData("text").slice(0, CODE_LENGTH));
   };
 
   const handleResend = () => {
-    if (countdown > 0) return;
-
-    requestCodeMutation.mutate({ email });
-  };
-
-  const handleClose = (nextOpen: boolean) => {
-    onOpenChange(nextOpen);
-
-    if (!nextOpen) {
-      setView("email");
-      setEmail("");
-      setDigits(["", "", "", "", "", ""]);
-      setCountdown(0);
-      setAcceptedTerms(false);
-    }
+    if (countdown > 0 || requestCodeMutation.isPending) return;
+    requestCodeMutation.mutate({ email: sentTo });
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="md:min-w-112 w-full rounded-3xl border-0 bg-white p-4 md:p-8 shadow-2xl">
         {view === "email" && (
           <>
@@ -531,19 +220,25 @@ const LoginModal = ({
               </DialogTitle>
 
               <DialogDescription className="mt-2 text-sm leading-6 text-gray-500">
-               Please, Enter your email and we'll send you a login/signup code.
+                Please enter your email and we&apos;ll send you a login/signup
+                code.
               </DialogDescription>
             </DialogHeader>
 
             <form onSubmit={handleSendCode} className="mt-7 space-y-5">
               <div>
-                <label className="mb-2 block text-sm font-sans font-medium text-black">
+                <label
+                  htmlFor="login-email"
+                  className="mb-2 block text-sm font-sans font-medium text-black"
+                >
                   Email
                 </label>
 
                 <input
+                  id="login-email"
                   type="email"
                   name="email"
+                  autoComplete="email"
                   required
                   autoFocus
                   placeholder="you@example.com"
@@ -559,7 +254,6 @@ const LoginModal = ({
                   type="checkbox"
                   checked={acceptedTerms}
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  required
                   className="mt-1 h-4 w-4 accent-[#A56423]"
                 />
 
@@ -571,7 +265,7 @@ const LoginModal = ({
                   <Link
                     href="/terms"
                     target="_blank"
-                    className="font-semibold text-[blue] text-xs underline"
+                    className="font-semibold text-blue-600 text-xs underline"
                   >
                     Terms and Conditions
                   </Link>{" "}
@@ -579,7 +273,7 @@ const LoginModal = ({
                   <Link
                     href="/privacy"
                     target="_blank"
-                    className="font-semibold text-[blue] text-xs underline"
+                    className="font-semibold text-blue-600 text-xs underline"
                   >
                     Privacy Policy
                   </Link>
@@ -592,8 +286,7 @@ const LoginModal = ({
                 disabled={
                   requestCodeMutation.isPending ||
                   !acceptedTerms ||
-                  !email.trim() ||
-                  !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+                  !isEmailValid
                 }
                 className="flex h-12 w-full items-center justify-center rounded-full bg-black text-sm font-medium text-white transition-all duration-300 hover:bg-black/85 disabled:opacity-60"
               >
@@ -625,7 +318,7 @@ const LoginModal = ({
 
               <DialogDescription className="mt-2 text-sm leading-6 text-gray-500">
                 We sent a 6-digit code to{" "}
-                <span className="font-medium text-black">{email}</span>.
+                <span className="font-medium text-black">{sentTo}</span>.
               </DialogDescription>
             </DialogHeader>
 
@@ -638,16 +331,14 @@ const LoginModal = ({
                   }}
                   type="text"
                   inputMode="numeric"
-                  maxLength={1}
+                  autoComplete={index === 0 ? "one-time-code" : "off"}
+                  aria-label={`Digit ${index + 1}`}
                   value={digit}
                   disabled={verifyCodeMutation.isPending}
-                  onChange={(e) =>
-                    handleDigitChange(index, e.target.value)
-                  }
-                  onKeyDown={(e) =>
-                    handleDigitKeyDown(index, e)
-                  }
+                  onChange={(e) => handleDigitChange(index, e.target.value)}
+                  onKeyDown={(e) => handleDigitKeyDown(index, e)}
                   onPaste={handleDigitPaste}
+                  onFocus={(e) => e.target.select()}
                   className="h-10 md:h-12 w-10 md:w-12 rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] text-center text-xl font-semibold outline-none transition focus:border-black disabled:opacity-60"
                 />
               ))}
@@ -655,10 +346,7 @@ const LoginModal = ({
 
             {verifyCodeMutation.isPending && (
               <div className="mt-4 flex justify-center">
-                <Loader2
-                  className="animate-spin text-gray-400"
-                  size={18}
-                />
+                <Loader2 className="animate-spin text-gray-400" size={18} />
               </div>
             )}
 
@@ -672,9 +360,7 @@ const LoginModal = ({
                   disabled={requestCodeMutation.isPending}
                   className="font-medium text-black underline underline-offset-4 disabled:opacity-60"
                 >
-                  {requestCodeMutation.isPending
-                    ? "Sending..."
-                    : "Resend code"}
+                  {requestCodeMutation.isPending ? "Sending..." : "Resend code"}
                 </button>
               )}
             </div>
