@@ -61,6 +61,9 @@ export function ExistingBookingPaymentModal({
   const [isStartingPayment, setIsStartingPayment] = useState(false);
   const [isSubmittingReceipt, setIsSubmittingReceipt] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [amountChoice, setAmountChoice] = useState<"deposit" | "full">(
+    "deposit",
+  );
 
   const {
     data: booking,
@@ -86,6 +89,7 @@ export function ExistingBookingPaymentModal({
 
   const payments = booking?.payments ?? [];
 
+  // Only used to label the payment status; it never blocks a new payment.
   const activePayment = useMemo(
     () => payments.find(isActivePayment) ?? null,
     [payments],
@@ -93,12 +97,40 @@ export function ExistingBookingPaymentModal({
 
   const isFullyPaid = hasValidOutstanding && outstanding === 0;
 
+  // Deposit logic, all from the backend's financial summary.
+  const summary = booking?.financialSummary as
+    | {
+        initialDepositRequired?: number;
+        totalPaidApproved?: number;
+      }
+    | undefined;
+
+  const paidToDate = Number(summary?.totalPaidApproved ?? 0);
+  const depositRequired = Number(summary?.initialDepositRequired ?? 0);
+
+  // What is still owed on the deposit (never more than the outstanding balance).
+  const depositRemaining = hasValidOutstanding
+    ? Math.max(0, Math.min(depositRequired - paidToDate, outstanding))
+    : 0;
+
+  // Offer a choice only when the deposit is not yet covered and is smaller
+  // than the full balance.
+  const canChooseDeposit =
+    hasValidOutstanding && depositRemaining > 0 && depositRemaining < outstanding;
+
+  const payAmount = !hasValidOutstanding
+    ? 0
+    : canChooseDeposit && amountChoice === "deposit"
+      ? depositRemaining
+      : outstanding;
+
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
       setStep("choose");
       setMethod(null);
       setReceipt(null);
       setErrorMessage("");
+      setAmountChoice("deposit");
     }
 
     onOpenChange(nextOpen);
@@ -109,8 +141,7 @@ export function ExistingBookingPaymentModal({
       !hasValidOutstanding ||
       !method ||
       isStartingPayment ||
-      outstanding <= 0 ||
-      activePayment
+      outstanding <= 0
     ) {
       return;
     }
@@ -136,7 +167,7 @@ export function ExistingBookingPaymentModal({
 
         const response = await initializeExistingStudioBookingPayment(
           bookingId,
-          outstanding,
+          payAmount,
         );
 
         if (!response?.authorizationUrl) {
@@ -169,8 +200,7 @@ export function ExistingBookingPaymentModal({
       !receipt ||
       isSubmittingReceipt ||
       !hasValidOutstanding ||
-      outstanding <= 0 ||
-      activePayment
+      outstanding <= 0
     ) {
       return;
     }
@@ -182,7 +212,7 @@ export function ExistingBookingPaymentModal({
       const { secureUrl, publicId } = await uploadToCloudinary(receipt);
 
       await submitExistingStudioBookingPayment(bookingId, {
-        amount: outstanding,
+        amount: payAmount,
         receiptUrl: secureUrl,
         receiptPublicId: publicId,
       });
@@ -217,8 +247,6 @@ export function ExistingBookingPaymentModal({
     setReceipt(file);
   };
 
-  const paymentStatus = activePayment?.paymentStatus;
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto rounded-lg border-[#DDD4C5] bg-[#F7F0E8] p-6 text-[#2C2825] sm:p-8">
@@ -239,12 +267,12 @@ export function ExistingBookingPaymentModal({
 
           <DialogDescription className="font-['Outfit'] text-sm leading-6 text-[#6F655B]">
             {step === "transfer"
-              ? "Transfer the outstanding amount and upload your receipt for review."
+              ? "Transfer the amount below and upload your receipt for review."
               : step === "submitted"
                 ? "Your receipt has been submitted and is awaiting review."
                 : step === "checkout"
                   ? "Finish your secure payment in the new checkout tab."
-                  : "Choose how you would like to pay the outstanding balance."}
+                  : "Choose how much and how you would like to pay."}
           </DialogDescription>
         </DialogHeader>
 
@@ -336,17 +364,6 @@ export function ExistingBookingPaymentModal({
               </p>
             )}
 
-            {activePayment && (
-              <div
-                role="status"
-                className="border border-[#E5D5B8] bg-[#F8F0E2] p-4 font-['Outfit'] text-sm leading-6 text-[#795F36]"
-              >
-                You already have a payment attempt with status{" "}
-                <strong>{paymentStatus}</strong>. Please wait for it to be
-                resolved before starting another payment.
-              </div>
-            )}
-
             {isFullyPaid && (
               <div
                 role="status"
@@ -359,9 +376,44 @@ export function ExistingBookingPaymentModal({
 
             {step === "choose" &&
               hasValidOutstanding &&
-              outstanding > 0 &&
-              !activePayment && (
+              outstanding > 0 && (
                 <>
+                  {canChooseDeposit && (
+                    <div className="space-y-2">
+                      <p className="font-['Outfit'] text-[10px] font-medium uppercase tracking-[0.16em] text-[#8A8178]">
+                        How much would you like to pay?
+                      </p>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {(
+                          [
+                            ["deposit", "Pay deposit", depositRemaining],
+                            ["full", "Pay full balance", outstanding],
+                          ] as const
+                        ).map(([value, title, amount]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => setAmountChoice(value)}
+                            aria-pressed={amountChoice === value}
+                            className={`border p-4 text-left transition ${
+                              amountChoice === value
+                                ? "border-[#7B6B52] bg-[#EDE3D6]"
+                                : "border-[#DDD4C5] bg-white/50 hover:border-[#9E9180]"
+                            }`}
+                          >
+                            <span className="block font-['Outfit'] text-xs text-[#6F655B]">
+                              {title}
+                            </span>
+                            <span className="mt-1 block font-['Fraunces'] text-xl">
+                              {formatCurrency(amount)}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="grid gap-3 sm:grid-cols-2">
                     {(
                       [
@@ -430,7 +482,7 @@ export function ExistingBookingPaymentModal({
                     )}
                     {isStartingPayment
                       ? "Preparing payment…"
-                      : `Continue · ${formatCurrency(outstanding)}`}
+                      : `Continue · ${formatCurrency(payAmount)}`}
                   </button>
                 </>
               )}
@@ -450,10 +502,10 @@ export function ExistingBookingPaymentModal({
                     </div>
                   ))}
 
-                  {outstanding && (
+                  {payAmount > 0 && (
                     <div className="flex justify-between gap-4 pt-1 font-semibold">
                       <span>Amount to transfer</span>
-                      <span>{formatCurrency(outstanding)}</span>
+                      <span>{formatCurrency(payAmount)}</span>
                     </div>
                   )}
                 </div>

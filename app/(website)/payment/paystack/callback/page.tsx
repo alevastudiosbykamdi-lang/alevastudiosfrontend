@@ -9,15 +9,18 @@ function PaystackCallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const reference = searchParams.get("reference") || searchParams.get("trxref");
+  const isServicePayment = reference?.startsWith("ALEVA-SERVICE-PAY-") ?? false;
+  const isStudioPayment = reference?.startsWith("ALEVA-STUDIO-") ?? false;
 
   useEffect(() => {
-    if (!reference) return;
+    if (!reference || (!isServicePayment && !isStudioPayment)) return;
 
-    // The studio flow has no callback consumer, so all Paystack references
-    // use the shared success verifier as the callback fallback.
-    const destination = `/shared-service/payment/success?reference=${encodeURIComponent(reference)}`;
+    const encodedReference = encodeURIComponent(reference);
+    const destination = isServicePayment
+      ? `/shared-service/payment/success?reference=${encodedReference}`
+      : `/booking/payment/success?reference=${encodedReference}`;
     router.replace(destination);
-  }, [reference, router]);
+  }, [isServicePayment, isStudioPayment, reference, router]);
 
   if (!reference) {
     return (
@@ -29,6 +32,22 @@ function PaystackCallbackContent() {
           </p>
           <Link href="/services" className="mt-7 inline-flex rounded-lg bg-[#29251f] px-6 py-3 text-sm font-medium text-white hover:bg-[#9b654b]">
             Back to services
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
+  if (!isServicePayment && !isStudioPayment) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#f7f0e8] px-4">
+        <section className="max-w-md text-center">
+          <h1 className="font-serif text-3xl text-[#29251f]">We don&apos;t recognise this payment reference</h1>
+          <p className="mt-3 text-sm leading-6 text-[#29251f]/65">
+            Return to Aleva and check your booking payment status.
+          </p>
+          <Link href="/" className="mt-7 inline-flex rounded-lg bg-[#29251f] px-6 py-3 text-sm font-medium text-white hover:bg-[#9b654b]">
+            Back to website
           </Link>
         </section>
       </main>

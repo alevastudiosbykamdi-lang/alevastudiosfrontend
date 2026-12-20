@@ -30,7 +30,7 @@ const services = [
     title: "Videography",
     description:
       "Moving images that capture the atmosphere, emotion and details that make every story unique.",
-    image: "/services/videography.jpg",
+    image: "/videography.jpeg",
     href: "/shared-service/videography",
     label: "Explore videography",
     imagePosition: "object-center",
