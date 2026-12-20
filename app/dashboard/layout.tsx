@@ -14,33 +14,72 @@ import {
   GalleryVertical,
   UserRound,
   ArrowLeft,
+  Camera,
+  Sparkles,
+  Video,
+  Package,
 } from "lucide-react";
 
-const navigation = [
+const navigationSections = [
   {
-    href: "/dashboard",
-    label: "My overview",
-    icon: LayoutDashboard,
+    title: null,
+    items: [
+      {
+        href: "/dashboard",
+        label: "My overview",
+        icon: LayoutDashboard,
+      },
+    ],
   },
   {
-    href: "/dashboard/bookings",
-    label: "My bookings",
-    icon: CalendarDays,
+    title: "Photography",
+    items: [
+      {
+        href: "/dashboard/bookings",
+        label: "Photography bookings",
+        icon: Camera,
+      },
+      {
+        href: "/dashboard/selections",
+        label: "My photo selections",
+        icon: Images,
+      },
+      {
+        href: "/dashboard/edits",
+        label: "My final galleries",
+        icon: GalleryVertical,
+      },
+    ],
   },
   {
-    href: "/dashboard/selections",
-    label: "My photo selections",
-    icon: Images,
+    title: "Other services",
+    items: [
+      {
+        href: "/dashboard/makeup",
+        label: "Makeup bookings",
+        icon: Sparkles,
+      },
+      {
+        href: "/dashboard/videography",
+        label: "Videography bookings",
+        icon: Video,
+      },
+      {
+        href: "/dashboard/rentals",
+        label: "Rental bookings",
+        icon: Package,
+      },
+    ],
   },
   {
-    href: "/dashboard/edits",
-    label: "My final galleries",
-    icon: GalleryVertical,
-  },
-  {
-    href: "/dashboard/profile",
-    label: "My profile",
-    icon: UserRound,
+    title: null,
+    items: [
+      {
+        href: "/dashboard/profile",
+        label: "My profile",
+        icon: UserRound,
+      },
+    ],
   },
 ];
 
@@ -124,31 +163,44 @@ export default function DashboardLayout({
         <span className="flex items-center gap-1">   <ArrowLeft size={12}/> Return to website</span>
           </Link>
         {/* Navigation */}
-        <nav className="mt-12 space-y-2">
-          {navigation.map(({ href, label, icon: Icon }) => {
-            const isActive =
-              pathname === href ||
-              (href !== "/dashboard" && pathname.startsWith(`${href}/`));
+        <nav className="mt-8 flex-1 space-y-6 overflow-y-auto pr-1">
+          {navigationSections.map((section, sectionIndex) => (
+            <div key={section.title ?? sectionIndex}>
+              {section.title && (
+                <p className="mb-2 px-4 text-[9px] font-semibold uppercase tracking-[0.2em] text-white/35">
+                  {section.title}
+                </p>
+              )}
 
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={`flex items-center gap-3 border px-4 py-3 text-xs transition ${
-                  isActive
-                    ? "border-[#c89f72]/35 bg-[#c89f72]/15 text-white"
-                    : "border-transparent text-white/55 hover:text-white"
-                }`}
-              >
-                <Icon size={16} />
-                {label}
-              </Link>
-            );
-          })}
+              <div className="space-y-2">
+                {section.items.map(({ href, label, icon: Icon }) => {
+                  const isActive =
+                    pathname === href ||
+                    (href !== "/dashboard" &&
+                      pathname.startsWith(`${href}/`));
+
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      className={`flex items-center gap-3 border px-4 py-3 text-xs transition ${
+                        isActive
+                          ? "border-[#c89f72]/35 bg-[#c89f72]/15 text-white"
+                          : "border-transparent text-white/55 hover:text-white"
+                      }`}
+                    >
+                      <Icon size={16} />
+                      {label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         {/* Client account */}
-        <div className="mt-auto border-t border-white/10 pt-5">
+        <div className="border-t border-white/10 pt-5">
           <p className="text-xs">Client account</p>
           <p className="mt-1 text-[9px] text-white/40">
             Manage your Aleva experience

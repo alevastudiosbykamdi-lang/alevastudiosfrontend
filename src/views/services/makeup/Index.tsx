@@ -161,9 +161,9 @@ const ServiceTypePage = () => {
   const params = useParams<{ type?: string }>();
   const pathname = usePathname();
 
-  // The service type comes from the URL: /services/[type].
+  // The service type comes from the URL: /shared-service/[type].
   // If the route folder is static there is no `type` param, so fall back
-  // to the second path segment of /services/<type>.
+  // to the second path segment of /shared-service/<type>.
   const typeFromUrl = params.type ?? pathname?.split("/")[2];
 
   const serviceType = validServiceTypes.includes(
@@ -191,11 +191,11 @@ const ServiceTypePage = () => {
           </p>
 
           <p className="mt-2 text-sm text-[#81776f]">
-            The service category you're looking for doesn't exist.
+            The service category you&apos;re looking for doesn&apos;t exist.
           </p>
 
           <Link
-            href="/services"
+            href="/shared-service/makeup"
             className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-[#9b654b]"
           >
             Back to services
@@ -218,7 +218,7 @@ const ServiceTypePage = () => {
           label={content.label}
           title={content.title}
           description={content.description}
-          backHref="/services"
+          backHref={`/shared-service/${serviceType}`}
           backText="Back to services"
         />
       </section>
@@ -241,7 +241,7 @@ const ServiceTypePage = () => {
           </p>
 
           <p className="mt-2 text-sm text-[#81776f]">
-            We couldn't load the {content.label.toLowerCase()} right now.
+            We couldn&apos;t load the {content.label.toLowerCase()} right now.
           </p>
 
           <Button

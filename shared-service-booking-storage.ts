@@ -16,7 +16,6 @@ export interface SharedServiceBookingState {
   serviceType: SharedServiceType;
   bookingId?: string | null;
   paymentMethod?: "bank_transfer" | "paystack" | null;
-  bookingSubmissionState?: "in_flight" | "uncertain" | "created" | null;
   paymentId?: string | null;
   paymentReference?: string | null;
   receiptUrl?: string | null;
@@ -61,10 +60,6 @@ export const saveSharedServiceBooking = (
           serviceId: data.serviceId || existing?.serviceId || "",
           bookingId: data.bookingId ?? existing?.bookingId ?? null,
           paymentMethod: data.paymentMethod ?? existing?.paymentMethod ?? null,
-          bookingSubmissionState:
-            data.bookingSubmissionState ??
-            existing?.bookingSubmissionState ??
-            null,
           paymentId: data.paymentId ?? existing?.paymentId ?? null,
           paymentReference:
             data.paymentReference ?? existing?.paymentReference ?? null,
@@ -94,7 +89,6 @@ export const getSharedServiceBooking =
         serviceId: data.serviceId ?? "",
         bookingId: data.bookingId ?? null,
         paymentMethod: data.paymentMethod ?? null,
-        bookingSubmissionState: data.bookingSubmissionState ?? null,
         paymentId: data.paymentId ?? null,
         paymentReference: data.paymentReference ?? null,
         receiptUrl: data.receiptUrl ?? null,

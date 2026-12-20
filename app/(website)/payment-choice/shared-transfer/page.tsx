@@ -1,5 +1,5 @@
-import SharedServiceTransfer from "@/src/views/payment/SharedServiceTransfer";
+import { redirect } from "next/navigation";
 
 export default function SharedTransferPage() {
-  return <SharedServiceTransfer />;
+  redirect("/shared-service/payment/transfers");
 }

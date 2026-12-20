@@ -15,7 +15,6 @@ import {
   createCustomerSharedServiceBooking,
   updateCustomerSharedServiceBooking,
   initializeSharedServicePaystack,
-  type SharedServiceType,
   type CreateSharedServiceBookingInput,
   type SharedServiceBooking,
   type SharedServicePaystackInitialization, } from "@/src/api/features/shared-service";
@@ -44,20 +43,15 @@ const SharedServicePaymentChoicePage = () => {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const saved = getSharedServiceBooking();
-
-    setReady(true);
-
-    if (!saved) return;
-
-    setBooking(saved);
-
-    if (
-      saved.paymentMethod === "bank_transfer" ||
-      saved.paymentMethod === "paystack"
-    ) {
-      setSelectedMethod(saved.paymentMethod);
-    }
+    Promise.resolve().then(() => {
+      const saved = getSharedServiceBooking();
+      setReady(true);
+      if (!saved) return;
+      setBooking(saved);
+      if (saved.paymentMethod === "bank_transfer" || saved.paymentMethod === "paystack") {
+        setSelectedMethod(saved.paymentMethod);
+      }
+    });
   }, []);
 
   const getBookingPayload = (
@@ -76,11 +70,11 @@ const SharedServicePaymentChoicePage = () => {
       bookingDate: saved.selectedDate,
       startTime: saved.selectedTime,
       addonIds: saved.selectedAddons ?? [],
-      // name: saved.details.name,
-      // email: saved.details.email,
-      // phone: saved.details.phone,
-      // location: saved.details.location,
-      // specialRequests: saved.details.specialRequests || null,
+      name: saved.details.name,
+      email: saved.details.email,
+      phone: saved.details.phone,
+      location: saved.details.location,
+      specialRequests: saved.details.specialRequests || null,
       notes: saved.details.specialRequests || null,
     };
 
@@ -140,23 +134,30 @@ const SharedServicePaymentChoicePage = () => {
     return resolved;
   };
 
-  const extractPayment = (
-    result: unknown
-  ): SharedServicePaystackInitialization | null => {
-    const response = result as {
-      payment?: SharedServicePaystackInitialization;
-      data?: {
-        payment?: SharedServicePaystackInitialization;
-      };
+const extractPayment = (
+  result: unknown
+): SharedServicePaystackInitialization | null => {
+  type PaymentCandidate = Partial<SharedServicePaystackInitialization> | null | undefined;
+  const response = result as {
+    authorizationUrl?: string;
+    payment?: PaymentCandidate;
+    data?: PaymentCandidate & {
+      payment?: PaymentCandidate;
     };
+  } | null;
 
-    return (
-      response?.payment ??
-      response?.data?.payment ??
-      null
-    );
-  };
+  const candidates: PaymentCandidate[] = [
+    response,
+    response?.data,
+    response?.payment,
+    response?.data?.payment,
+  ];
 
+  return candidates.find(
+    (candidate): candidate is SharedServicePaystackInitialization =>
+      typeof candidate?.authorizationUrl === "string",
+  ) ?? null;
+};
   const handleContinue = async () => {
     if (loading) return;
 
@@ -205,7 +206,7 @@ const SharedServicePaymentChoicePage = () => {
       saveSharedServiceBooking(saved);
 
       if (selectedMethod === "bank_transfer") {
-        router.push("/payment-choice/transfer");
+        router.push("/shared-service/payment/transfers");
         return;
       }
 

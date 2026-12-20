@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, ArrowDown } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import Container from "@/src/components/shared/Container";
 
 const services = [
@@ -21,7 +21,7 @@ const services = [
     description:
       "Beauty looks tailored to you, bringing out your features and complementing every occasion.",
     image: "/bridal.jpg",
-    href: "/services/makeup",
+    href: "/shared-service/makeup",
     label: "Explore makeup",
     imagePosition: "object-center",
   },
@@ -31,7 +31,7 @@ const services = [
     description:
       "Moving images that capture the atmosphere, emotion and details that make every story unique.",
     image: "/services/videography.jpg",
-    href: "/services/videography",
+    href: "/shared-service/videography",
     label: "Explore videography",
     imagePosition: "object-center",
   },
@@ -41,7 +41,7 @@ const services = [
     description:
       "A thoughtfully designed creative space for photographers, creators and visual storytellers.",
     image: "/services/rentals.jpg",
-    href: "/services/rentals",
+    href: "/shared-service/rentals",
     label: "Explore rentals",
     imagePosition: "object-center",
   },
@@ -156,7 +156,7 @@ const ServicePage = () => {
       {/* Closing section */}
       <section className="bg-[#29251f] px-6 py-20 text-center sm:px-10 lg:py-28">
         <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-[#d8ad91]">
-          Let's create something meaningful
+          Let&apos;s create something meaningful
         </p>
 
         <h2 className="mx-auto mt-5 max-w-3xl font-serif text-4xl leading-tight text-white sm:text-6xl">
@@ -164,7 +164,7 @@ const ServicePage = () => {
         </h2>
 
         <p className="mx-auto mt-5 max-w-md text-sm leading-7 text-white/60">
-          Tell us what you have in mind. We'd love to be part of it.
+          Tell us what you have in mind. We&apos;d love to be part of it.
         </p>
 
         <Link

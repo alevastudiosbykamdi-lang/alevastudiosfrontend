@@ -4,25 +4,17 @@
 import Link from "next/link";
 import Image from "next/image";
 import { use } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Container from "@/src/components/shared/Container";
 import { useBlogPost } from "@/src/api/features/blog";
+import { formatDate } from "@/utils/blogUtils";
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
 
-const formatDate = (date: string | null) => {
-  if (!date) return "";
 
-  return new Date(date).toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-};
-
-export default function BlogDetailsPage({ params }: Props) {
+const BlogDetailsPage = ({ params }: Props) =>{
   const { slug } = use(params);
   const { data: post, isLoading, isError } = useBlogPost(slug);
 
@@ -138,3 +130,4 @@ export default function BlogDetailsPage({ params }: Props) {
     </main>
   );
 }
+export default BlogDetailsPage

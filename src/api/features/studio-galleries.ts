@@ -50,7 +50,12 @@ export interface StudioGalleryPhoto {
   createdAt: string;
   updatedAt: string;
 }
-
+export interface StudioGalleryFinancialSummary {
+  totalBookingCost: number;
+  initialDepositRequired: number;
+  totalPaidApproved: number;
+  totalOutstanding: number;
+}
 // ------------------------------------------
 // Edited photos
 // ------------------------------------------
@@ -100,6 +105,8 @@ export interface StudioGallery extends StudioGallerySummary {
   draftSelection?: CustomerStudioGalleryDraftSelection | null;
   originalPhotos: StudioGalleryPhoto[];
   editedPhotos: StudioGalleryEdit[];
+    financialSummary: StudioGalleryFinancialSummary;
+
 }
 
 // ------------------------------------------

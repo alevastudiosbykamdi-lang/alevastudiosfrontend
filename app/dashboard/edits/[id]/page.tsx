@@ -202,7 +202,7 @@ const EditedGalleryDetailsPage = () => {
     <div className="mx-auto max-w-7xl space-y-8 pb-32">
       <button
         type="button"
-        onClick={() => router.push("/dashboard/edit")}
+        onClick={() => router.push("/dashboard/edits")}
         className="inline-flex items-center gap-2 text-xs font-medium text-[#887a6d] transition hover:text-[#9b654b]"
       >
         <ArrowLeft size={15} />
@@ -274,7 +274,7 @@ const EditedGalleryDetailsPage = () => {
               outstanding booking payment to unlock the collection and
               download your images.
             </p>
-            <PayNowButton bookingId={gallery.bookingId} outstandingAmount={0}/>
+            <PayNowButton bookingId={gallery.bookingId} />
           </div>
 
           <div className="p-6 sm:p-9">

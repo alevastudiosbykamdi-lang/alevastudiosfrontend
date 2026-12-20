@@ -73,9 +73,8 @@ const pricingUnitLabels: Record<string, string> = {
   rental_hour: "rental hour",
 };
 
-// Change this to wherever your booking flow lives.
 const getBookingHref = (type: SharedServiceType, slug: string) =>
-  `/services/booking?type=${type}&service=${slug}`;
+  `/shared-service/booking?type=${type}&service=${slug}`;
 
 const formatCurrency = (amount: number | null) => {
   if (amount === null) return "Contact us";
@@ -106,7 +105,7 @@ const MakeupServiceDetailsPage = () => {
   const params = useParams<{ type: string; slug: string }>();
   const slug = params.slug;
 
-  // The service type comes from the URL: /services/[type]/[slug]
+  // The service type comes from the URL: /shared-service/[type]/[slug]
   const serviceType = validServiceTypes.includes(
     params.type as SharedServiceType,
   )
@@ -149,11 +148,11 @@ const MakeupServiceDetailsPage = () => {
         </h1>
 
         <p className="mt-2 text-sm text-[#81776f]">
-          The service category you're looking for doesn't exist.
+          The service category you&apos;re looking for doesn&apos;t exist.
         </p>
 
         <Link
-          href="/services"
+          href="/shared-service/makeup"
           className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[#9b654b]"
         >
           Back to services
@@ -184,7 +183,7 @@ const MakeupServiceDetailsPage = () => {
         </h1>
 
         <p className="mt-2 text-sm text-[#81776f]">
-          We couldn't find this service.
+          We couldn&apos;t find this service.
         </p>
 
         <div className="mt-6 flex gap-3">
@@ -197,7 +196,7 @@ const MakeupServiceDetailsPage = () => {
           </Button>
 
           <Link
-            href={`/services/${serviceType}`}
+            href={`/shared-service/${serviceType}`}
             className="inline-flex items-center rounded-md bg-[#29251f] px-4 py-2 text-sm text-white hover:bg-[#40382f]"
           >
             Back to services
@@ -222,7 +221,7 @@ const MakeupServiceDetailsPage = () => {
         {/* BACK LINK */}
         <div className="py-6">
           <Link
-            href={`/services/${serviceType}`}
+            href={`/shared-service/${serviceType}`}
             className="inline-flex items-center gap-2 rounded-full bg-[#f7f0e8]  py-2 text-xs font-medium text-[#81776f] transition-colors hover:bg-[#f0e5d8] hover:text-[#9b654b]"
           >
             <ArrowLeft size={14} />
@@ -497,7 +496,7 @@ const MakeupServiceDetailsPage = () => {
           </h2>
 
           <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-white/70">
-            Pick a date that suits you and we'll take care of the rest.
+            Pick a date that suits you and we&apos;ll take care of the rest.
           </p>
 
           <Link
