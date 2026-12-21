@@ -28,6 +28,7 @@ const HomePage = () => {
       isLoading: servicesLoading,
       isError: servicesError,
     } = useStudioServices();
+    console.log(services,"services")
 if(customizationsLoading || servicesLoading) return <AlevaLoader/>
   return (
     <div>

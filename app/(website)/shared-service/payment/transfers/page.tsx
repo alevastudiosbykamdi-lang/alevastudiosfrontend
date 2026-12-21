@@ -1,8 +1,5 @@
+import SharedServiceTransfersPage from "@/src/views/payment/Transfers";
 
-const page = () => {
-  return (
-    <div>page</div>
-  )
+export default function Page() {
+  return <SharedServiceTransfersPage />;
 }
-
-export default page

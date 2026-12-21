@@ -40,7 +40,7 @@ const services = [
     title: "Studio Rentals",
     description:
       "A thoughtfully designed creative space for photographers, creators and visual storytellers.",
-    image: "/services/rentals.jpg",
+    image: "/rent.jpg",
     href: "/shared-service/rentals",
     label: "Explore rentals",
     imagePosition: "object-center",

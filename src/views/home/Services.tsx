@@ -1,14 +1,20 @@
+
 "use client";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, X } from "lucide-react";
+import { X, Clock3, Plus } from "lucide-react";
 import { ServicesProps } from "./Index";
 import { formatPrice } from "@/lib/utils";
 import Container from "@/src/components/shared/Container";
 import { useMakeupServices } from "@/src/api/features/makeup";
 import type { MakeupService } from "@/src/api/features/makeup";
 import type { StudioService } from "@/src/api/features/services";
+
+import {
+  useGetSharedServices,
+  SharedService,
+} from "@/src/api/features/shared-service";
 
 import {
   Tabs,
@@ -24,16 +30,45 @@ const tabs = [
   { label: "Rentals", value: "rentals" },
 ];
 
-/* Shared card used by both photography and makeup */
+const pricingUnitLabels: Record<string, string> = {
+  person: "per person",
+  hour: "per hour",
+  rental_hour: "per rental hour",
+};
+
+const formatCurrency = (amount: number | null) => {
+  if (amount === null) return "Contact us";
+
+  return new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
+const formatDuration = (minutes: number | null) => {
+  if (!minutes) return null;
+
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+
+  if (hours && remainingMinutes) {
+    return `${hours} hr ${remainingMinutes} mins`;
+  }
+
+  if (hours) return `${hours} ${hours === 1 ? "hour" : "hours"}`;
+
+  return `${minutes} mins`;
+};
+
+/* Shared card */
 const ServiceCard = ({
   name,
   image,
-  price,
   onClick,
 }: {
   name: string;
   image: string | null | undefined;
-  price: number | null;
   onClick: () => void;
 }) => (
   <button
@@ -54,24 +89,16 @@ const ServiceCard = ({
         />
       )}
 
-      {/* Touch: soft gradient so text is always readable */}
       <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent [@media(hover:hover)]:hidden" />
 
-      {/* Hover devices: dark overlay */}
       <span className="absolute inset-0 bg-black/0 transition-colors duration-500 [@media(hover:hover)]:group-hover:bg-black/35 [@media(hover:hover)]:group-focus-visible:bg-black/35" />
 
       <span className="absolute inset-0 flex flex-col items-center justify-end px-3 pb-5 text-center transition-opacity duration-500 [@media(hover:hover)]:justify-center [@media(hover:hover)]:px-4 [@media(hover:hover)]:pb-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-visible:opacity-100">
         <span className="mb-1.5 line-clamp-2 font-serif text-xl font-light capitalize italic leading-tight text-white drop-shadow-sm md:mb-2 md:text-3xl">
           {name}
         </span>
-{/* 
-        {price !== null && price !== undefined && (
-          <span className="font-sans text-[0.6rem] font-medium uppercase tracking-[0.2em] text-white/90 md:text-[0.65rem]">
-            From {formatPrice(price)}
-          </span>
-        )} */}
 
-        <span className=" inline-flex cursor-pointer items-center gap-1 border-b border-white/50 pb-0.5 font-sans text-[0.55rem] font-medium uppercase tracking-[0.2em] text-white/80">
+        <span className="inline-flex items-center gap-1 border-b border-white/50 pb-0.5 font-sans text-[0.55rem] font-medium uppercase tracking-[0.2em] text-white/80">
           View details
         </span>
       </span>
@@ -81,11 +108,22 @@ const ServiceCard = ({
 
 const Services = ({ services }: ServicesProps) => {
   const [selected, setSelected] = useState<StudioService | null>(null);
-  const [selectedMakeup, setSelectedMakeup] = useState<MakeupService | null>(
-    null
-  );
+  const [selectedMakeup, setSelectedMakeup] =
+    useState<MakeupService | null>(null);
+  const [selectedShared, setSelectedShared] =
+    useState<SharedService | null>(null);
 
   const { data, isLoading: makeupLoading } = useMakeupServices();
+
+  const {
+    data: videographyData = [],
+    isLoading: videographyLoading,
+  } = useGetSharedServices("videography");
+
+  const {
+    data: rentalsData = [],
+    isLoading: rentalsLoading,
+  } = useGetSharedServices("rentals");
 
   const makeupServices = useMemo(
     () =>
@@ -95,14 +133,30 @@ const Services = ({ services }: ServicesProps) => {
     [data]
   );
 
-  const modalOpen = Boolean(selected || selectedMakeup);
+  const videographyServices = useMemo(
+    () =>
+      videographyData
+        .filter((service) => service.isActive)
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    [videographyData]
+  );
+
+  const rentalServices = useMemo(
+    () =>
+      rentalsData
+        .filter((service) => service.isActive)
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    [rentalsData]
+  );
+
+  const modalOpen = Boolean(selected || selectedMakeup || selectedShared);
 
   const closeAll = () => {
     setSelected(null);
     setSelectedMakeup(null);
+    setSelectedShared(null);
   };
 
-  // Close on Escape + lock page scroll while a modal is open
   useEffect(() => {
     if (!modalOpen) return;
 
@@ -112,6 +166,7 @@ const Services = ({ services }: ServicesProps) => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeAll();
     };
+
     window.addEventListener("keydown", onKey);
 
     return () => {
@@ -150,6 +205,70 @@ const Services = ({ services }: ServicesProps) => {
       ].filter(Boolean) as { label: string; value: string }[])
     : [];
 
+  const sharedType = selectedShared?.serviceType;
+
+  const sharedBookingLink = selectedShared
+    ? `/shared-service/${sharedType}/${selectedShared.slug}`
+    : "#";
+
+  const sharedDetails = selectedShared
+    ? [
+        {
+          label: "Starting price",
+          value: formatCurrency(selectedShared.startingPrice),
+        },
+        selectedShared.pricingUnit &&
+          pricingUnitLabels[selectedShared.pricingUnit]
+          ? {
+              label: "Pricing",
+              value: pricingUnitLabels[selectedShared.pricingUnit],
+            }
+          : null,
+        selectedShared.durationMinutes != null
+          ? {
+              label: "Duration",
+              value: formatDuration(selectedShared.durationMinutes) ?? "",
+            }
+          : null,
+      ].filter(Boolean) as { label: string; value: string }[]
+    : [];
+
+  const renderSharedServices = (
+    items: SharedService[],
+    loading: boolean,
+    title: string
+  ) => {
+    if (loading) {
+      return (
+        <div className="grid grid-cols-2 md:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="aspect-[3/4] animate-pulse bg-[#DDD4C5]"
+            />
+          ))}
+        </div>
+      );
+    }
+
+    if (items.length === 0) {
+      return <ComingSoon title={title} />;
+    }
+
+    return (
+      <div className="grid grid-cols-2 md:grid-cols-3">
+        {items.map((svc) => (
+          <ServiceCard
+            key={svc.id}
+            name={svc.name}
+            image={svc.images?.[0]}
+            onClick={() => setSelectedShared(svc)}
+          />
+        ))}
+      </div>
+    );
+  };
+
   return (
     <section className="bg-[#EDE3D6] py-20 md:py-28">
       <style>{`
@@ -163,84 +282,89 @@ const Services = ({ services }: ServicesProps) => {
       `}</style>
 
       <div>
-        {/* Heading */}
-        <div className="mb-4 px-4 text-center ">
-       
+        <div className="mb-4 px-4 text-center">
           <h2 className="font-serif text-[clamp(2rem,4vw,3rem)] font-light italic text-[#2C2825]">
             Services we offer
           </h2>
         </div>
 
-     <Tabs defaultValue="photography" className="w-full">
-  {/* Tabs */}
-  <div className="mb-8 px-4">
-    <div className="mx-auto w-fit max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <TabsList className="inline-flex h-auto w-max gap-7 rounded-none border-b border-[#2C2825]/15 bg-transparent p-0 sm:gap-12">
-        {tabs.map((tab) => (
-          <TabsTrigger
-            key={tab.value}
-            value={tab.value}
-className="relative shrink-0 whitespace-nowrap !border-0 !bg-transparent !shadow-none px-0 pb-4 pt-2 font-sans text-[0.65rem] font-medium uppercase tracking-[0.18em] text-[#7B6B52] transition-colors duration-300 hover:text-[#2C2825] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89562] focus-visible:ring-0 data-[state=active]:!bg-transparent data-[state=active]:!shadow-none data-[state=active]:text-[#2C2825] after:absolute after:-bottom-px after:left-0 after:h-[2px] after:w-full after:origin-left after:scale-x-0 after:bg-[#2C2825] after:transition-transform after:duration-300 data-[state=active]:after:scale-x-100 sm:text-[0.7rem]"          >
-            {tab.label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </div>
-  </div>
+        <Tabs defaultValue="photography" className="w-full">
+          <div className="mb-8 px-4">
+            <div className="mx-auto w-fit max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <TabsList className="inline-flex h-auto w-max gap-7 rounded-none border-b border-[#2C2825]/15 bg-transparent p-0 sm:gap-12">
+                {tabs.map((tab) => (
+                  <TabsTrigger
+                    key={tab.value}
+                    value={tab.value}
+                    className="relative shrink-0 whitespace-nowrap !border-0 !bg-transparent !shadow-none px-0 pb-4 pt-2 font-sans text-[0.65rem] font-medium uppercase tracking-[0.18em] text-[#7B6B52] transition-colors duration-300 hover:text-[#2C2825] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89562] focus-visible:ring-0 data-[state=active]:!bg-transparent data-[state=active]:!shadow-none data-[state=active]:text-[#2C2825] after:absolute after:-bottom-px after:left-0 after:h-[2px] after:w-full after:origin-left after:scale-x-0 after:bg-[#2C2825] after:transition-transform after:duration-300 data-[state=active]:after:scale-x-100 sm:text-[0.7rem]"
+                  >
+                    {tab.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+          </div>
 
-  {/* Photography */}
-  <TabsContent value="photography" className="svc-fade mt-0">
-    <div className="grid grid-cols-2 md:grid-cols-3">
-      {services?.map((svc) => (
-        <ServiceCard
-          key={svc.slug}
-          name={svc.name}
-          image={svc.coverImageUrl}
-          price={svc.startingPrice}
-          onClick={() => setSelected(svc)}
-        />
-      ))}
-    </div>
-  </TabsContent>
+          {/* PHOTOGRAPHY */}
+          <TabsContent value="photography" className="svc-fade mt-0">
+            <div className="grid grid-cols-2 md:grid-cols-3">
+              {services?.map((svc) => (
+                <ServiceCard
+                  key={svc.slug}
+                  name={svc.name}
+                  image={svc.coverImageUrl}
+                  onClick={() => setSelected(svc)}
+                />
+              ))}
+            </div>
+          </TabsContent>
 
-  {/* Makeup: same grid as photography */}
-  <TabsContent value="makeup" className="svc-fade mt-0">
-    {makeupLoading ? (
-      <div className="grid grid-cols-2 md:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div
-            key={i}
-            className="aspect-[3/4] animate-pulse bg-[#DDD4C5]"
-          />
-        ))}
-      </div>
-    ) : makeupServices.length === 0 ? (
-      <ComingSoon title="Makeup" />
-    ) : (
-      <div className="grid grid-cols-2 md:grid-cols-3">
-        {makeupServices.map((svc) => (
-          <ServiceCard
-            key={svc.id}
-            name={svc.name}
-            image={svc.images[0]}
-            price={svc.startingPrice}
-            onClick={() => setSelectedMakeup(svc)}
-          />
-        ))}
-      </div>
-    )}
-  </TabsContent>
+          {/* MAKEUP */}
+          <TabsContent value="makeup" className="svc-fade mt-0">
+            {makeupLoading ? (
+              <div className="grid grid-cols-2 md:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="aspect-[3/4] animate-pulse bg-[#DDD4C5]"
+                  />
+                ))}
+              </div>
+            ) : makeupServices.length === 0 ? (
+              <ComingSoon title="Makeup" />
+            ) : (
+              <div className="grid grid-cols-2 md:grid-cols-3">
+                {makeupServices.map((svc) => (
+                  <ServiceCard
+                    key={svc.id}
+                    name={svc.name}
+                    image={svc.images[0]}
+                    onClick={() => setSelectedMakeup(svc)}
+                  />
+                ))}
+              </div>
+            )}
+          </TabsContent>
 
-  {/* Videography */}
-  <TabsContent value="videography" className="svc-fade mt-0">
-    <ComingSoon title="Videography" />
-  </TabsContent>
+          {/* VIDEOGRAPHY */}
+          <TabsContent value="videography" className="svc-fade mt-0">
+            {renderSharedServices(
+              videographyServices,
+              videographyLoading,
+              "Videography"
+            )}
+          </TabsContent>
 
-  {/* Rentals */}
-  <TabsContent value="rentals" className="svc-fade mt-0">
-    <ComingSoon title="Rentals" />
-  </TabsContent>
-</Tabs>
+          {/* RENTALS */}
+          <TabsContent value="rentals" className="svc-fade mt-0">
+            {renderSharedServices(
+              rentalServices,
+              rentalsLoading,
+              "Rentals"
+            )}
+          </TabsContent>
+        </Tabs>
+
         <Container className="mt-14 flex flex-col justify-center gap-4 sm:flex-row">
           <Link
             href="/services"
@@ -258,7 +382,7 @@ className="relative shrink-0 whitespace-nowrap !border-0 !bg-transparent !shadow
         </Container>
       </div>
 
-      {/* Photography modal (no image, just the essentials) */}
+      {/* PHOTOGRAPHY MODAL */}
       {selected && (
         <div
           className="svc-fade fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
@@ -348,7 +472,7 @@ className="relative shrink-0 whitespace-nowrap !border-0 !bg-transparent !shadow
         </div>
       )}
 
-      {/* Makeup modal: details on top, every image visible below */}
+      {/* MAKEUP MODAL */}
       {selectedMakeup && (
         <div
           className="svc-fade fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
@@ -371,7 +495,6 @@ className="relative shrink-0 whitespace-nowrap !border-0 !bg-transparent !shadow
               <X size={20} />
             </button>
 
-            {/* Details */}
             <div className="p-7 sm:p-10">
               <p className="mb-3 font-sans text-[0.65rem] font-medium uppercase tracking-[0.2em] text-[#7B6B52]">
                 Makeup
@@ -390,36 +513,22 @@ className="relative shrink-0 whitespace-nowrap !border-0 !bg-transparent !shadow
                 </p>
               )}
 
-              <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-                {makeupDetails.length > 0 && (
-                  <dl className="flex gap-8">
-                    {makeupDetails.map((d) => (
-                      <div key={d.label}>
-                        <dt className="mb-1 font-sans text-[0.6rem] font-medium uppercase tracking-[0.16em] text-[#7B6B52]">
-                          {d.label}
-                        </dt>
-                        <dd className="font-serif text-xl text-[#2C2825]">
-                          {d.value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-
-                {/* <Link
-                  href="/booking"
-                  className="group inline-flex items-center justify-center gap-2 bg-[#2C2825] px-8 py-4 font-sans text-[0.68rem] font-medium uppercase tracking-[0.16em] text-[#F7F0E8] transition-colors duration-200 hover:bg-[#A17C4D]"
-                >
-                  Book
-                  <ArrowUpRight
-                    size={14}
-                    className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                  />
-                </Link> */}
-              </div>
+              {makeupDetails.length > 0 && (
+                <dl className="flex flex-wrap gap-8">
+                  {makeupDetails.map((d) => (
+                    <div key={d.label}>
+                      <dt className="mb-1 font-sans text-[0.6rem] font-medium uppercase tracking-[0.16em] text-[#7B6B52]">
+                        {d.label}
+                      </dt>
+                      <dd className="font-serif text-xl text-[#2C2825]">
+                        {d.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </div>
 
-            {/* All images, no clicking needed */}
             {selectedMakeup.images.length > 0 && (
               <div
                 className={`grid gap-1 px-1 pb-1 ${
@@ -444,6 +553,116 @@ className="relative shrink-0 whitespace-nowrap !border-0 !bg-transparent !shadow
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* VIDEOGRAPHY AND RENTALS MODAL */}
+      {selectedShared && (
+        <div
+          className="svc-fade fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={closeAll}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="shared-service-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="svc-rise relative max-h-[92vh] w-full overflow-y-auto bg-[#F7F0E8] sm:max-w-3xl"
+          >
+            <button
+              type="button"
+              autoFocus
+              onClick={closeAll}
+              aria-label="Close"
+              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center bg-[#F7F0E8]/90 text-[#2C2825] transition-opacity hover:opacity-60"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="p-7 sm:p-10">
+              <p className="mb-3 font-sans text-[0.65rem] font-medium uppercase tracking-[0.2em] text-[#7B6B52]">
+                {sharedType === "videography" ? "Videography" : "Rentals"}
+              </p>
+
+              <h3
+                id="shared-service-modal-title"
+                className="mb-4 pr-8 font-serif text-3xl font-light capitalize italic leading-tight text-[#2C2825] md:text-4xl"
+              >
+                {selectedShared.name}
+              </h3>
+
+              {selectedShared.description && (
+                <p className="mb-6 max-w-xl font-sans text-sm leading-7 text-[#4A4540]">
+                  {selectedShared.description}
+                </p>
+              )}
+
+              <dl className="mb-6 divide-y divide-[#DDD4C5] border-y border-[#DDD4C5]">
+                {sharedDetails.map((d) => (
+                  <div
+                    key={d.label}
+                    className="flex items-center justify-between gap-4 py-3.5"
+                  >
+                    <dt className="font-sans text-[0.62rem] font-medium uppercase tracking-[0.16em] text-[#7B6B52]">
+                      {d.label}
+                    </dt>
+                    <dd className="font-serif text-lg text-[#2C2825]">
+                      {d.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              {selectedShared.addons?.length > 0 && (
+                <div className="mb-6">
+                  <h4 className="mb-4 font-serif text-xl text-[#2C2825]">
+                    Optional additions
+                  </h4>
+
+                  <div className="space-y-4">
+                    {selectedShared.addons.map((addon) => (
+                      <div
+                        key={addon.id}
+                        className="flex items-start justify-between gap-4"
+                      >
+                        <div>
+                          <p className="font-sans text-sm font-medium text-[#2C2825]">
+                            {addon.name}
+                          </p>
+
+                          {addon.description && (
+                            <p className="mt-1 font-sans text-xs leading-5 text-[#7B6B52]">
+                              {addon.description}
+                            </p>
+                          )}
+                        </div>
+
+                        <p className="shrink-0 font-serif text-base text-[#2C2825]">
+                          {formatCurrency(addon.price)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-8 grid grid-cols-2 gap-3">
+                <Link
+                  href={sharedBookingLink}
+                  className="border border-[#2C2825] px-4 py-4 text-center font-sans text-[0.65rem] font-medium uppercase tracking-[0.12em] text-[#2C2825] transition-colors hover:bg-[#2C2825] hover:text-[#F7F0E8]"
+                >
+                  Read more
+                </Link>
+
+                <Link
+                  href={sharedBookingLink}
+                  className="bg-[#2C2825] px-4 py-4 text-center font-sans text-[0.65rem] font-medium uppercase tracking-[0.12em] text-[#F7F0E8] transition-colors hover:bg-[#A17C4D]"
+                >
+                  Book
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       )}

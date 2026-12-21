@@ -60,6 +60,7 @@ export interface SharedService {
   images: string[];
   durationMinutes: number | null;
   startingPrice: number | null;
+  serviceType:string;
   availableQuantity: number | null;
   pricingUnit: SharedServicePricingUnit;
   isActive: boolean;
