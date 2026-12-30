@@ -23,16 +23,50 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const emptyDigits = () => Array<string>(CODE_LENGTH).fill("");
 
+const getApiErrorMessage = (error: unknown, fallback: string) => {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  if (typeof error === "object" && error !== null) {
+    const response = error as {
+      message?: string;
+      response?: {
+        data?: {
+          message?: string;
+          error?: string | { message?: string };
+        };
+      };
+    };
+
+    const apiMessage = response.response?.data?.message;
+    if (apiMessage) return apiMessage;
+
+    const apiError = response.response?.data?.error;
+    if (typeof apiError === "string") return apiError;
+    if (apiError?.message) return apiError.message;
+    if (response.message) return response.message;
+  }
+
+  return fallback;
+};
+
 interface LoginModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => Promise<void> | void;
+  referralCode?: string;
 }
 
-const LoginModal = ({ open, onOpenChange, onSuccess }: LoginModalProps) => {
+const LoginModal = ({
+  open,
+  onOpenChange,
+  onSuccess,
+  referralCode,
+}: LoginModalProps) => {
   const [view, setView] = useState<ModalView>("email");
   const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState(""); // email the current code was sent to
+  const [sentTo, setSentTo] = useState("");
   const [digits, setDigits] = useState<string[]>(emptyDigits);
   const [countdown, setCountdown] = useState(0);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -41,8 +75,6 @@ const LoginModal = ({ open, onOpenChange, onSuccess }: LoginModalProps) => {
   const trimmedEmail = email.trim();
   const isEmailValid = EMAIL_REGEX.test(trimmedEmail);
 
-  // Reset everything whenever the modal closes (user closes it, parent closes
-  // it, or it closes after a successful login).
   useEffect(() => {
     if (!open) {
       setView("email");
@@ -54,7 +86,6 @@ const LoginModal = ({ open, onOpenChange, onSuccess }: LoginModalProps) => {
     }
   }, [open]);
 
-  // Resend countdown: one timeout per tick.
   useEffect(() => {
     if (countdown <= 0) return;
     const timer = setTimeout(() => setCountdown((c) => c - 1), 1000);
@@ -76,70 +107,37 @@ const LoginModal = ({ open, onOpenChange, onSuccess }: LoginModalProps) => {
     },
     onError: (error) => {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Couldn't send code, please try again"
+        getApiErrorMessage(error, "Couldn't send code, please try again"),
       );
     },
   });
 
-  // const verifyCodeMutation = useMutation({
-  //   mutationFn: verifyCode,
-  //   onSuccess: async () => {
-  //     // The user is authenticated at this point, so a cart sync failure
-  //     // must not block the login.
-  //     try {
-  //       await syncGuestCartToServer();
-  //     } catch {
-  //       toast.error("We couldn't merge your guest cart");
-  //     }
+  const verifyCodeMutation = useMutation({
+    mutationFn: verifyCode,
 
-  //     onOpenChange(false);
+    onSuccess: async () => {
+      onOpenChange(false);
+      try {
+        await onSuccess?.();
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Something went wrong after login",
+        );
+      }
+    },
 
-  //     try {
-  //       await onSuccess?.();
-  //     } catch (error) {
-  //       toast.error(
-  //         error instanceof Error
-  //           ? error.message
-  //           : "Something went wrong after login"
-  //       );
-  //     }
-  //   },
-  //   onError: (error) => {
-  //     toast.error(
-  //       error instanceof Error ? error.message : "Invalid or expired code"
-  //     );
-  //     setDigits(emptyDigits());
-  //     // Inputs are still disabled during this render, so defer the focus.
-  //     focusInput(0);
-  //   },
-  // });
-const verifyCodeMutation = useMutation({
-  mutationFn: verifyCode,
-
-  onSuccess: async () => {
-    onOpenChange(false);
-    try {
-      await onSuccess?.();
-    } catch (error) {
+    onError: (error) => {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong after login"
+        getApiErrorMessage(error, "Invalid or expired code"),
       );
-    }
-  },
 
-  onError: (error) => {
-    toast.error(
-      error instanceof Error ? error.message : "Invalid or expired code"
-    );
+      setDigits(emptyDigits());
+      focusInput(0);
+    },
+  });
 
-    setDigits(emptyDigits());
-    focusInput(0);
-  },
-});
   const handleSendCode = (event: React.FormEvent) => {
     event.preventDefault();
 
@@ -147,8 +145,6 @@ const verifyCodeMutation = useMutation({
       return;
     }
 
-    // Going back and re-submitting the same email during the cooldown:
-    // just return to the code screen instead of sending another code.
     if (countdown > 0 && trimmedEmail === sentTo) {
       setView("code");
       focusInput(0);
@@ -158,8 +154,6 @@ const verifyCodeMutation = useMutation({
     requestCodeMutation.mutate({ email: trimmedEmail });
   };
 
-  // Writes a string of digits into the inputs starting at `start`,
-  // used for typing, pasting and SMS/email autofill.
   const fillDigits = (start: number, raw: string) => {
     if (verifyCodeMutation.isPending) return;
 
@@ -175,14 +169,20 @@ const verifyCodeMutation = useMutation({
     for (let i = 0; i < incoming.length && start + i < CODE_LENGTH; i++) {
       next[start + i] = incoming[i];
     }
+
     setDigits(next);
 
     const lastFilled = Math.min(start + incoming.length, CODE_LENGTH - 1);
     inputRefs.current[lastFilled]?.focus();
 
     const fullCode = next.join("");
+
     if (fullCode.length === CODE_LENGTH) {
-      verifyCodeMutation.mutate({ email: sentTo, code: fullCode });
+      verifyCodeMutation.mutate({
+        email: sentTo,
+        code: fullCode,
+        referralCode:referralCode ?? '',
+      });
     }
   };
 
@@ -192,7 +192,7 @@ const verifyCodeMutation = useMutation({
 
   const handleDigitKeyDown = (
     index: number,
-    event: React.KeyboardEvent<HTMLInputElement>
+    event: React.KeyboardEvent<HTMLInputElement>,
   ) => {
     if (event.key === "Backspace" && !digits[index] && index > 0) {
       inputRefs.current[index - 1]?.focus();

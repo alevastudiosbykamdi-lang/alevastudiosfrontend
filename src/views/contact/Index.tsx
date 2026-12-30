@@ -111,9 +111,6 @@ const ContactPage = () => {
 
     setIsSubmitting(true);
 
-    // The API takes name, email and message, so service and date travel
-    // at the top of the message. If the backend gains separate fields,
-    // send them directly instead.
     const extras = [
       form.service && `Service of interest: ${form.service}`,
       form.date && `Approximate date: ${form.date}`,

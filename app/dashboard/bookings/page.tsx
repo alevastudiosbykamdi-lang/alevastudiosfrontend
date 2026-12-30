@@ -18,6 +18,7 @@ import {
 
 import { formatCurrency, getStatusStyle } from "@/utils/dashboard";
 import { DataTable } from "@/src/components/shared/Table";
+import RefundButton from "@/src/components/shared/RefundButton";
 
 const DashboardBookingsPage = () => {
   const router = useRouter();
@@ -121,39 +122,48 @@ const DashboardBookingsPage = () => {
         </span>
       ),
     },
-    {
-      header: "Photos",
-      cell: (booking: (typeof bookings)[number]) => {
-        const gallery = getBookingGallery(booking.id);
+   {
+  header: "Photos",
+  cell: (booking: (typeof bookings)[number]) => {
+    const gallery = getBookingGallery(booking.id);
 
-        return gallery ? (
-          <div className="flex flex-col items-start gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-[#58734d]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#58734d]" />
-              {gallery.isEdited
-                ? "Photos edited"
-                : "Photos uploaded"}
-            </span>
+    return gallery ? (
+      <div className="flex flex-col items-start gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-[#58734d]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#58734d]" />
+          {gallery.isEdited ? "Photos edited" : "Photos uploaded"}
+        </span>
 
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                router.push(`/dashboard/selections/${gallery.id}`);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#dcd1c2] px-3 py-1.5 text-[10px] font-semibold text-[#9b654b] transition hover:border-[#9b654b] hover:bg-[#f8f3ee]"
-            >
-              <Eye size={13} />
-              View photos
-            </button>
-          </div>
-        ) : (
-          <span className="text-[10px] text-[#a39487]">
-            Awaiting photos
-          </span>
-        );
-      },
-    },
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            router.push(`/dashboard/selections/${gallery.id}`);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#dcd1c2] px-3 py-1.5 text-[10px] font-semibold text-[#9b654b] transition hover:border-[#9b654b] hover:bg-[#f8f3ee]"
+        >
+          <Eye size={13} />
+          View photos
+        </button>
+      </div>
+    ) : (
+      // Stops clicks in the button or its modal from opening the row.
+      <div
+        className="flex flex-col items-start gap-2"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <span className="text-[10px] text-[#a39487]">Awaiting photos</span>
+        <RefundButton
+          type="studio"
+          bookingId={booking.id}
+          bookingStatus={booking.status}
+          bookingTotal={booking.total ?? ""}
+          className="h-8 px-3 text-[10px]"
+        />
+      </div>
+    );
+  },
+},
   ];
 
   const isLoading = bookingsLoading || galleriesLoading;

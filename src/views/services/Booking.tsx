@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
@@ -33,6 +32,7 @@ import {
 } from "@/shared-service-booking-storage";
 import { useAuth } from "@/src/providers/query-provider";
 import LoginModal from "@/src/components/shared/modals/LoginModal";
+
 const formatPrice = (price: number) =>
   new Intl.NumberFormat("en-NG", {
     style: "currency",
@@ -50,8 +50,8 @@ const typeContent: Record<
   SharedServiceType,
   {
     label: string;
-    locationLabel: string;
-    locationPlaceholder: string;
+    // Shown on the page and sent to the backend. Replace with real addresses.
+    location: string;
     intro: string;
     quantityLabel: string;
     priceLabel: string;
@@ -59,8 +59,7 @@ const typeContent: Record<
 > = {
   makeup: {
     label: "Makeup",
-    locationLabel: "Makeup location",
-    locationPlaceholder: "Where would you like your makeup done?",
+    location: "Aleva Makeup Studio, No. 13 Studio Street, Lagos",
     intro:
       "Tell us a little about your plans so we can prepare the perfect makeup experience for you.",
     quantityLabel: "Number of people",
@@ -68,8 +67,7 @@ const typeContent: Record<
   },
   videography: {
     label: "Videography",
-    locationLabel: "Event location",
-    locationPlaceholder: "Where will the filming take place?",
+    location: "Aleva Video Studio, No. 13 Studio Street, Lagos",
     intro:
       "Tell us a little about your plans so we can capture your moments beautifully.",
     quantityLabel: "Number of hours",
@@ -77,8 +75,7 @@ const typeContent: Record<
   },
   rentals: {
     label: "Rentals",
-    locationLabel: "Location",
-    locationPlaceholder: "Where will the rental be used?",
+    location: "Aleva Rental Space, No. 13 Studio Street, Lagos",
     intro:
       "Tell us a little about your plans so we can get your rental ready.",
     quantityLabel: "Number of hours",
@@ -119,12 +116,13 @@ const SectionCard = ({
   </section>
 );
 
-const MakeupBookingContent = () => {
+const BookingContent = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { isAuthenticated } = useAuth();
+  const [loginOpen, setLoginOpen] = useState(false);
+
   const slug = searchParams.get("service") || "";
-const { isAuthenticated } = useAuth();
-const [loginOpen, setLoginOpen] = useState(false);
   const typeParam = searchParams.get("type");
 
   const serviceType: SharedServiceType = validServiceTypes.includes(
@@ -134,6 +132,7 @@ const [loginOpen, setLoginOpen] = useState(false);
     : "makeup";
 
   const content = typeContent[serviceType];
+  const location = content.location;
   const isMakeup = serviceType === "makeup";
 
   const {
@@ -147,7 +146,6 @@ const [loginOpen, setLoginOpen] = useState(false);
   const [phone, setPhone] = useState("");
   const [bookingDate, setBookingDate] = useState("");
   const [bookingTime, setBookingTime] = useState("");
-  const [location, setLocation] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [specialRequests, setSpecialRequests] = useState("");
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
@@ -176,57 +174,37 @@ const [loginOpen, setLoginOpen] = useState(false);
   useEffect(() => {
     if (!slug) return;
 
-    const savedBooking = getSharedServiceBooking();
+    const saved = getSharedServiceBooking();
+    const match =
+      saved?.serviceSlug === slug && saved.serviceType === serviceType
+        ? saved
+        : null;
 
-    if (
-      savedBooking &&
-      savedBooking.serviceSlug === slug &&
-      savedBooking.serviceType === serviceType
-    ) {
-      setName(savedBooking.details.name);
-      setEmail(savedBooking.details.email);
-      setPhone(savedBooking.details.phone);
-      setLocation(savedBooking.details.location);
-      setSpecialRequests(savedBooking.details.specialRequests);
-
-      setBookingDate(savedBooking.selectedDate ?? "");
-      setBookingTime(savedBooking.selectedTime ?? "");
-
-      setQuantity(savedBooking.quantity ?? 1);
-      setSelectedAddons(savedBooking.selectedAddons ?? []);
-    } else {
-      setName("");
-      setEmail("");
-      setPhone("");
-      setLocation("");
-      setSpecialRequests("");
-      setBookingDate("");
-      setBookingTime("");
-      setQuantity(1);
-      setSelectedAddons([]);
-    }
+    setName(match?.details.name ?? "");
+    setEmail(match?.details.email ?? "");
+    setPhone(match?.details.phone ?? "");
+    setSpecialRequests(match?.details.specialRequests ?? "");
+    setBookingDate(match?.selectedDate ?? "");
+    setBookingTime(match?.selectedTime ?? "");
+    setQuantity(match?.quantity ?? 1);
+    setSelectedAddons(match?.selectedAddons ?? []);
 
     setLoadedSlug(slug);
   }, [slug, serviceType]);
 
-  // Automatically save booking progress.
-  useEffect(() => {
-    if (!slug || loadedSlug !== slug || !service) return;
+  const saveProgress = () => {
+    if (!service) return;
 
     saveSharedServiceBooking({
       serviceId: service.id,
       serviceSlug: service.slug,
       serviceType,
       step: 1,
-
       selectedAddons,
       quantity,
-
       selectedDate: bookingDate || null,
       selectedTime: bookingTime || null,
-
       totalAmount: hasPrice ? estimatedTotal : undefined,
-
       details: {
         name,
         email,
@@ -235,6 +213,13 @@ const [loginOpen, setLoginOpen] = useState(false);
         specialRequests,
       },
     });
+  };
+
+  // Automatically save booking progress.
+  useEffect(() => {
+    if (!slug || loadedSlug !== slug) return;
+
+    saveProgress();
   }, [
     slug,
     serviceType,
@@ -243,7 +228,6 @@ const [loginOpen, setLoginOpen] = useState(false);
     name,
     email,
     phone,
-    location,
     specialRequests,
     bookingDate,
     bookingTime,
@@ -261,39 +245,22 @@ const [loginOpen, setLoginOpen] = useState(false);
     );
   };
 
-const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-  event.preventDefault();
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
 
-  if (!service || isContinuing) return;
+    if (!service || isContinuing) return;
 
-  // Save the latest booking details before authentication/navigation.
-  saveSharedServiceBooking({
-    serviceId: service.id,
-    serviceSlug: service.slug,
-    serviceType,
-    step: 1,
-    selectedAddons,
-    quantity,
-    selectedDate: bookingDate || null,
-    selectedTime: bookingTime || null,
-    totalAmount: hasPrice ? estimatedTotal : undefined,
-    details: {
-      name,
-      email,
-      phone,
-      location,
-      specialRequests,
-    },
-  });
+    // Save the latest booking details before authentication/navigation.
+    saveProgress();
 
-  if (isAuthenticated) {
-    setIsContinuing(true);
-    router.push("/shared-service/payment");
-    return;
-  }
+    if (isAuthenticated) {
+      setIsContinuing(true);
+      router.push("/shared-service/payment");
+      return;
+    }
 
-  setLoginOpen(true);
-};
+    setLoginOpen(true);
+  };
 
   if (isLoading) {
     return (
@@ -315,8 +282,8 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         </h1>
 
         <p className="mt-3 max-w-md text-sm leading-7 text-[#77716b]">
-          We couldn't find this service. Please go back and select a
-          service to continue.
+          We couldn't find this service. Please go back and select a service
+          to continue.
         </p>
 
         <Link
@@ -369,7 +336,6 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                     <Label htmlFor="name" className="text-xs text-[#5f5750]">
                       Full name
                     </Label>
-
                     <Input
                       id="name"
                       value={name}
@@ -384,7 +350,6 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                     <Label htmlFor="phone" className="text-xs text-[#5f5750]">
                       Phone number
                     </Label>
-
                     <Input
                       id="phone"
                       type="tel"
@@ -400,7 +365,6 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                     <Label htmlFor="email" className="text-xs text-[#5f5750]">
                       Email address
                     </Label>
-
                     <Input
                       id="email"
                       type="email"
@@ -417,7 +381,7 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
               <SectionCard
                 step="02"
                 title="Your booking"
-                description="When, where and for how long."
+                description="When and for how long."
               >
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div className="sm:col-span-2">
@@ -437,25 +401,11 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                   </div>
 
                   <div className="space-y-2 sm:col-span-2">
-                    <Label
-                      htmlFor="location"
-                      className="text-xs text-[#5f5750]"
-                    >
-                      {content.locationLabel}
-                    </Label>
-
-                    <div className="relative">
-                      <MapPin className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9b654b]" />
-
-                      <Input
-                        id="location"
-                        value={location}
-                        onChange={(e) => setLocation(e.target.value)}
-                        placeholder={content.locationPlaceholder}
-                        required
-                        className={`${inputClass} pl-11`}
-                      />
-                    </div>
+                    <p className="text-xs text-[#5f5750]">Location</p>
+                    <p className="flex items-center gap-3 rounded-xl bg-[#fbf7f2] p-4 text-sm text-[#29251f]">
+                      <MapPin className="h-4 w-4 shrink-0 text-[#9b654b]" />
+                      {location}
+                    </p>
                   </div>
 
                   <div className="sm:col-span-2">
@@ -483,9 +433,7 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                       <button
                         type="button"
                         aria-label={`Increase ${content.quantityLabel.toLowerCase()}`}
-                        onClick={() =>
-                          setQuantity((current) => current + 1)
-                        }
+                        onClick={() => setQuantity((current) => current + 1)}
                         className="flex h-10 w-10 items-center justify-center rounded-full text-[#29251f] transition hover:bg-[#f7f0e8]"
                       >
                         <Plus className="h-4 w-4" />
@@ -541,7 +489,6 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                               <p className="text-sm font-medium text-[#29251f]">
                                 {addon.name}
                               </p>
-
                               {addon.description && (
                                 <p className="mt-1 text-xs leading-5 text-[#77716b]">
                                   {addon.description}
@@ -569,12 +516,11 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                   <Label htmlFor="requests" className="text-xs text-[#5f5750]">
                     Special requests
                   </Label>
-
                   <Textarea
                     id="requests"
                     value={specialRequests}
                     onChange={(e) => setSpecialRequests(e.target.value)}
-                    placeholder="Tell us about your preferred look or anything else we should know..."
+                    placeholder="Booking us outside the studio? Add the address here, plus anything else we should know."
                     rows={5}
                     className="resize-none rounded-xl border-[#e8e1da] bg-[#fdfbf9] text-sm placeholder:text-[#b0a79e] focus-visible:border-[#9b654b] focus-visible:ring-[#9b654b]/20"
                   />
@@ -593,9 +539,7 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                       unoptimized
                       className="object-cover"
                     />
-
                     <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-
                     <p className="absolute bottom-4 left-5 rounded-full bg-white/85 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9b654b] backdrop-blur-sm">
                       Your selection
                     </p>
@@ -624,7 +568,6 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                       <span className="text-[#77716b]">
                         {content.priceLabel}
                       </span>
-
                       <span className="text-[#29251f]">
                         {hasPrice
                           ? formatPrice(service.startingPrice as number)
@@ -636,7 +579,6 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                       <span className="text-[#77716b]">
                         {content.quantityLabel}
                       </span>
-
                       <span className="text-[#29251f]">{quantity}</span>
                     </div>
 
@@ -646,7 +588,6 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                         className="flex items-center justify-between gap-3 text-sm"
                       >
                         <span className="text-[#77716b]">{addon.name}</span>
-
                         <span className="text-[#29251f]">
                           {formatPrice(addon.price)}
                         </span>
@@ -658,7 +599,6 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                     <span className="text-sm text-[#77716b]">
                       Estimated total
                     </span>
-
                     <span className="font-serif text-3xl text-[#29251f]">
                       {hasPrice ? formatPrice(estimatedTotal) : "TBC"}
                     </span>
@@ -698,7 +638,6 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
                 <p className="text-[10px] uppercase tracking-[0.15em] text-[#77716b]">
                   Estimated total
                 </p>
-
                 <p className="font-serif text-xl text-[#29251f]">
                   {hasPrice ? formatPrice(estimatedTotal) : "TBC"}
                 </p>
@@ -719,14 +658,15 @@ const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
           </div>
         </form>
       </div>
+
       <LoginModal
-  open={loginOpen}
-  onOpenChange={setLoginOpen}
-  onSuccess={() => {
-    setLoginOpen(false);
-    router.push("/shared-service/payment");
-  }}
-/>
+        open={loginOpen}
+        onOpenChange={setLoginOpen}
+        onSuccess={() => {
+          setLoginOpen(false);
+          router.push("/shared-service/payment");
+        }}
+      />
     </Container>
   );
 };
@@ -739,7 +679,7 @@ const BookingPage = () => (
       </div>
     }
   >
-    <MakeupBookingContent />
+    <BookingContent />
   </Suspense>
 );
 

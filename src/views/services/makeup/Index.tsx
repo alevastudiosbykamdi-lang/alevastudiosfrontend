@@ -384,7 +384,6 @@ const ServiceTypePage = () => {
         </section>
       )}
 
-      {/* QUICK VIEW MODAL */}
       <Dialog
         open={!!selectedService}
         onOpenChange={(open) => {

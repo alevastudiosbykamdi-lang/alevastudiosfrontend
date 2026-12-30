@@ -1,9 +1,9 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { toast } from "sonner";
 import { ArrowLeft, CalendarDays, Plus, RotateCcw } from "lucide-react";
 
 import StepIndicator from "./StepIndicator";
@@ -23,12 +23,17 @@ import {
 import { useStudioService } from "@/src/api/features/services";
 import { useStudioAvailability } from "@/src/api/features/availability";
 import { useMakeupServices } from "@/src/api/features/makeup";
+import {
+  createStudioBooking,
+} from "@/src/api/features/booking";
+import { useQueryClient } from "@tanstack/react-query";
 
 import {
   clearStudioBooking,
   getStudioBooking,
   saveStudioBooking,
 } from "@/studio-booking-storage";
+import { redeemStudioRewards } from "@/src/api/features/profile";
 
 const formatDateKey = (date: Date) => {
   const year = date.getFullYear();
@@ -41,6 +46,7 @@ const formatDateKey = (date: Date) => {
 const Booking = () => {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const serviceSlug = searchParams.get("service");
   const urlStep = searchParams.get("step");
@@ -57,22 +63,17 @@ const Booking = () => {
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [selectedMakeup, setSelectedMakeup] = useState<string[]>([]);
 
-  // Pricing selections
   const [selectedPricingOptionId, setSelectedPricingOptionId] = useState("");
   const [selectedPricingPackageId, setSelectedPricingPackageId] = useState("");
   const [selectedPricingAddonIds, setSelectedPricingAddonIds] = useState<
     string[]
   >([]);
 
-  // Selected payment amount
   const [paymentAmount, setPaymentAmount] = useState<number | null>(null);
-
   const [bookingId, setBookingId] = useState<string | null>(null);
 
-  const today = new Date();
-
-  const [calYear, setCalYear] = useState(today.getFullYear());
-  const [calMonth, setCalMonth] = useState(today.getMonth());
+  const [calYear, setCalYear] = useState(new Date().getFullYear());
+  const [calMonth, setCalMonth] = useState(new Date().getMonth());
 
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
@@ -84,6 +85,13 @@ const Booking = () => {
   const [activeServiceSlug, setActiveServiceSlug] = useState<string | null>(
     null,
   );
+
+  const [isSubmittingRewards, setIsSubmittingRewards] = useState(false);
+  const [rewardOperationId, setRewardOperationId] = useState<string | null>(
+    null,
+  );
+
+  const today = new Date();
 
   const from = formatDateKey(new Date(calYear, calMonth, 1));
   const to = formatDateKey(new Date(calYear, calMonth + 1, 0));
@@ -115,7 +123,6 @@ const Booking = () => {
     .filter((item) => selectedMakeup.includes(item.id))
     .reduce((total, item) => total + (item.durationMinutes ?? 0), 0);
 
-  // Restore saved selections.
   const restoreSelections = (
     saved: NonNullable<ReturnType<typeof getStudioBooking>>,
   ) => {
@@ -145,7 +152,6 @@ const Booking = () => {
     setActiveServiceSlug(saved.serviceSlug);
   };
 
-  // Check for an existing booking without clearing localStorage.
   useEffect(() => {
     if (!serviceSlug) return;
 
@@ -170,18 +176,15 @@ const Booking = () => {
 
     setRestored(true);
 
-    // Only run when the service changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serviceSlug]);
 
-  // A service without moods has one step fewer.
   useEffect(() => {
     if (service && step > maxStep) {
       setStep(maxStep);
     }
   }, [service, step, maxStep]);
 
-  // Save the current booking selections.
   useEffect(() => {
     if (!restored || !activeServiceSlug || showOngoingPrompt) return;
 
@@ -294,7 +297,6 @@ const Booking = () => {
     );
   };
 
-  // Pricing selection handlers.
   const handlePricingOptionChange = (id: string) => {
     setSelectedPricingOptionId(id);
     setSelectedPricingPackageId("");
@@ -334,9 +336,10 @@ const Booking = () => {
     }));
   };
 
-  // Save the booking locally and proceed to payment method selection.
-  const handleConfirm = () => {
-    if (!service || !selectedDate || !selectedTime) return;
+  const saveCurrentBooking = () => {
+    if (!service || !selectedDate || !selectedTime) {
+      throw new Error("Please complete your booking details.");
+    }
 
     saveStudioBooking({
       serviceSlug: service.slug,
@@ -352,8 +355,126 @@ const Booking = () => {
       selectedTime,
       details,
     });
+  };
 
-    router.push("/payment-choice");
+  // Normal payment flow remains unchanged.
+  // Reward payment submits the booking first, then redeems the selected amount.
+  const handleConfirm = async (useRewards = false) => {
+    if (!service || !selectedDate || !selectedTime) return;
+
+    saveCurrentBooking();
+
+    if (!useRewards) {
+      router.push("/payment-choice");
+      return;
+    }
+
+    if (!paymentAmount || paymentAmount <= 0) {
+      throw new Error("Please select a valid payment amount.");
+    }
+
+    if (isSubmittingRewards) return;
+
+    try {
+      setIsSubmittingRewards(true);
+
+      let submittedBookingId = bookingId;
+
+      if (!submittedBookingId) {
+        const saved = getStudioBooking();
+
+        if (!saved) {
+          throw new Error("Your booking details could not be retrieved.");
+        }
+
+        const payload = {
+          serviceId: service.id,
+          pricingOptionId: saved.selectedPricingOptionId,
+          pricingPackageId: saved.selectedPricingPackageId,
+          pricingAddonIds: saved.selectedPricingAddonIds,
+          inspirationIds: [],
+          moodIds: saved.selectedMoods,
+          makeupServiceIds: saved.selectedMakeup,
+          bookingDate: saved.selectedDate,
+          bookedStartTime: saved.selectedTime,
+          preferredLocation: saved.details.location.trim(),
+          // numberOfPeople: Number(saved.details.people) ,
+          numberOfPeople: 1 ,
+
+          email: saved.details.email.trim() || undefined,
+          phoneNumber: saved.details.phoneNumber.trim() || undefined,
+          specialRequests: saved.details.requests.trim() || null,
+          additionalNotes: saved.details.notes.trim() || null,
+
+          // Do not initialize Paystack here.
+          // The separate reward redemption request records the payment.
+          paymentMethod: "bank_transfer",
+        };
+
+        const response = await createStudioBooking(payload as any);
+
+        const result = response as {
+          id?: string;
+          booking?: { id?: string };
+          data?: { booking?: { id?: string } };
+        };
+
+        submittedBookingId =
+          result.booking?.id ?? result.data?.booking?.id ?? result.id ?? null;
+
+        if (!submittedBookingId) {
+          throw new Error("The booking was submitted but no booking ID was returned.");
+        }
+
+        setBookingId(submittedBookingId);
+
+        saveStudioBooking({
+          ...saved,
+          bookingId: submittedBookingId,
+        });
+      }
+
+      if (!submittedBookingId) {
+        throw new Error("Could not retrieve your booking ID.");
+      }
+
+      const operationId = rewardOperationId ?? crypto.randomUUID();
+
+      if (!rewardOperationId) {
+        setRewardOperationId(operationId);
+      }
+
+      const redemption = await redeemStudioRewards(submittedBookingId, {
+        amount: paymentAmount,
+        operationId,
+      });
+
+      queryClient.invalidateQueries({ queryKey: ["referral-overview"] });
+      queryClient.invalidateQueries({
+        queryKey: ["studio-booking", submittedBookingId],
+      });
+      queryClient.invalidateQueries({ queryKey: ["studio-bookings"] });
+
+      toast.success(
+        `Your reward payment of ${Number(redemption.amount).toLocaleString(
+          "en-NG",
+          {
+            style: "currency",
+            currency: "NGN",
+          },
+        )} has been applied.`,
+      );
+
+      router.push("/success");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to apply your rewards. Please try again.",
+      );
+    } finally {
+      setIsSubmittingRewards(false);
+    }
   };
 
   if (showOngoingPrompt) {
@@ -541,6 +662,7 @@ const Booking = () => {
             onPaymentAmountChange={setPaymentAmount}
             onBack={() => updateStep(hasMoods ? 4 : 3)}
             onConfirm={handleConfirm}
+            isSubmittingRewards={isSubmittingRewards}
           />
         )}
       </div>

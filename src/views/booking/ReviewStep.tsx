@@ -1,8 +1,6 @@
-
 "use client";
 
 import { ReactNode, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
 
 import { BookingDetails } from "@/data/booking";
@@ -14,8 +12,11 @@ import {
 import { MakeupService } from "@/src/api/features/makeup";
 import { useAuth } from "@/src/providers/query-provider";
 import LoginModal from "@/src/components/shared/modals/LoginModal";
-import { usePhotographyDepositPercentage } from "@/src/api/features/booking";
-
+import {
+  usePhotographyDepositPercentage,
+} from "@/src/api/features/booking";
+import { useReferralOverview } from "@/src/api/features/profile";
+import { Gift } from "lucide-react";
 type PaymentOption = "deposit" | "custom" | "full";
 
 type ReviewStepProps = {
@@ -32,7 +33,9 @@ type ReviewStepProps = {
   paymentAmount: number | null;
   onPaymentAmountChange: (amount: number) => void;
   onBack: () => void;
-onConfirm: () => void;};
+  onConfirm: (useRewards?: boolean) => Promise<void> | void;
+  isSubmittingRewards?: boolean;
+};
 
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9B654B]";
@@ -120,13 +123,14 @@ const ReviewStep = ({
   onPaymentAmountChange,
   onBack,
   onConfirm,
+  isSubmittingRewards = false,
 }: ReviewStepProps) => {
-  const router = useRouter();
   const { isAuthenticated: authenticated } = useAuth();
 
   const [loginOpen, setLoginOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(false);
+  const [useRewards, setUseRewards] = useState(false);
 
   const [paymentOption, setPaymentOption] =
     useState<PaymentOption>("deposit");
@@ -146,6 +150,16 @@ const ReviewStep = ({
     isLoading: depositLoading,
     isError: depositError,
   } = usePhotographyDepositPercentage();
+
+  const {
+    data: referralOverview,
+    isLoading: rewardsLoading,
+    isError: rewardsError,
+  } = useReferralOverview();
+
+  const availableRewardBalance = Number(
+    referralOverview?.availableRewardBalance ?? 0,
+  );
 
   const selectedPricingOption = pricingService?.pricingOptions?.find(
     (option) => option.id === selectedPricingOptionId,
@@ -193,7 +207,6 @@ const ReviewStep = ({
     0,
   );
 
-  // Entire booking total includes photography, add-ons and makeup.
   const total = packagePrice + addonsTotal + makeupTotal;
 
   const hasUnpricedMakeup = selectedMakeupServices.some(
@@ -208,7 +221,6 @@ const ReviewStep = ({
     depositPercentage > 0 &&
     depositPercentage <= 100;
 
-  // Minimum payment is calculated from the complete booking total.
   const minimumDeposit =
     hasValidDepositPercentage && !hasUnpricedMakeup
       ? Math.round(((total * depositPercentage) / 100) * 100) / 100
@@ -217,7 +229,6 @@ const ReviewStep = ({
   const hasUnresolvedPricing =
     !pricingLoading && (!selectedPricingOption || !selectedPackage);
 
-  // Restore the payment choice from the saved amount when possible.
   useEffect(() => {
     if (
       paymentAmount === null ||
@@ -236,7 +247,6 @@ const ReviewStep = ({
     }
   }, [paymentAmount, minimumDeposit, total]);
 
-  // Set the default amount to the minimum deposit.
   useEffect(() => {
     if (
       paymentAmount === null &&
@@ -265,8 +275,13 @@ const ReviewStep = ({
     ? Math.max(0, total - paymentAmount)
     : total;
 
+  const rewardsCanCoverPayment =
+    hasValidPaymentAmount &&
+    availableRewardBalance >= paymentAmount;
+
   const cannotConfirm =
     isSubmitting ||
+    isSubmittingRewards ||
     pricingLoading ||
     pricingError ||
     hasUnresolvedPricing ||
@@ -283,18 +298,20 @@ const ReviewStep = ({
     if (minimumDeposit === null) return;
 
     setPaymentOption("deposit");
+    setUseRewards(false);
     onPaymentAmountChange(minimumDeposit);
   };
 
   const handleSelectFullPayment = () => {
     setPaymentOption("full");
+    setUseRewards(false);
     onPaymentAmountChange(total);
   };
 
   const handleSelectCustom = () => {
     setPaymentOption("custom");
+    setUseRewards(false);
 
-    // Start at the minimum if the existing amount is outside the custom range.
     if (
       minimumDeposit !== null &&
       (paymentAmount === null ||
@@ -306,6 +323,8 @@ const ReviewStep = ({
   };
 
   const handleCustomAmountChange = (value: string) => {
+    setUseRewards(false);
+
     if (value === "") {
       onPaymentAmountChange(0);
       return;
@@ -318,20 +337,20 @@ const ReviewStep = ({
     }
   };
 
-const handleSubmit = async () => {
-  if (cannotConfirm) return;
+  const handleSubmit = async () => {
+    if (cannotConfirm) return;
 
-  try {
-    setIsSubmitting(true);
-    setSubmitError(false);
+    try {
+      setIsSubmitting(true);
+      setSubmitError(false);
 
-     onConfirm();
-  } catch {
-    setSubmitError(true);
-  } finally {
-    setIsSubmitting(false);
-  }
-};
+      await onConfirm(useRewards);
+    } catch {
+      setSubmitError(true);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleConfirm = () => {
     if (cannotConfirm) return;
@@ -377,7 +396,6 @@ const handleSubmit = async () => {
         </p>
       </header>
 
-      {/* Appointment at a glance */}
       <div className="mb-5 bg-[#2C2825] p-6 text-[#F7F0E8] sm:p-8">
         <p className="font-['Outfit'] text-sm capitalize text-[#F7F0E8]/70">
           {service.name}
@@ -411,7 +429,6 @@ const handleSubmit = async () => {
       </div>
 
       <div className="space-y-5">
-        {/* Package */}
         {selectedPackage && (
           <Section title="Your package">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -477,7 +494,6 @@ const handleSubmit = async () => {
           </Section>
         )}
 
-        {/* Selected moods */}
         {selectedMoodItems.length > 0 && (
           <Section title="Your moods">
             <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -504,7 +520,6 @@ const handleSubmit = async () => {
           </Section>
         )}
 
-        {/* Customer details */}
         <Section title="Your details">
           <dl className="grid gap-5 sm:grid-cols-2">
             <Field
@@ -527,7 +542,6 @@ const handleSubmit = async () => {
           </dl>
         </Section>
 
-        {/* Price summary */}
         <Section title="Price summary">
           {pricingLoading || depositLoading ? (
             <p role="status" className="font-['Outfit'] text-sm text-[#7D7265]">
@@ -588,7 +602,6 @@ const handleSubmit = async () => {
           )}
         </Section>
 
-        {/* Payment selection */}
         <Section title="Choose your payment amount">
           {pricingLoading || depositLoading ? (
             <p role="status" className="font-['Outfit'] text-sm text-[#7D7265]">
@@ -734,7 +747,6 @@ const handleSubmit = async () => {
                 </div>
               )}
 
-              {/* Selected payment breakdown */}
               <div className="mt-6 border border-[#DDD4C5] bg-[#F1E8DE] p-5 sm:p-6">
                 <p className="font-['Outfit'] text-xs font-semibold uppercase tracking-[0.15em] text-[#7D7265]">
                   Your payment breakdown
@@ -784,9 +796,84 @@ const handleSubmit = async () => {
               </div>
 
               <p className="mt-4 font-['Outfit'] text-xs leading-5 text-[#7D7265]">
-                Your selected amount will be used on the next payment page.
-                Any remaining balance will still be due on your booking.
+                Your selected amount will be used for this payment. Any
+                remaining balance will still be due on your booking.
               </p>
+
+              {/* Rewards payment */}
+           {/* Rewards payment */}
+{authenticated && (
+  <div
+    className={`mb-6 border-2 border-[#B89562] transition-colors ${
+      useRewards ? "bg-[#EDE3D6]" : "bg-[#F7F0E8]"
+    }`}
+  >
+    <div className="flex flex-wrap items-center justify-between gap-4 p-5">
+      <div className="flex items-center gap-4">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2C2825] text-[#F7F0E8]">
+          <Gift aria-hidden="true" className="h-5 w-5" />
+        </span>
+        <div>
+          <p className="font-['Fraunces'] text-lg text-[#2C2825]">
+            Your rewards
+          </p>
+          <p className="font-['Outfit'] text-xs text-[#6F655B]">
+            Available to spend
+          </p>
+        </div>
+      </div>
+
+      <p className="font-['Fraunces'] text-3xl tabular-nums text-[#2C2825]">
+        {rewardsLoading || rewardsError
+          ? "—"
+          : formatPrice(availableRewardBalance)}
+      </p>
+    </div>
+
+    <div className="border-t border-[#B89562]/50 px-5 py-4">
+      {rewardsLoading ? (
+        <p role="status" className="font-['Outfit'] text-sm text-[#6F655B]">
+          Checking your rewards...
+        </p>
+      ) : rewardsError ? (
+        <p className="font-['Outfit'] text-sm text-red-700">
+          We couldn&apos;t load your rewards. Please try again later.
+        </p>
+      ) : rewardsCanCoverPayment ? (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={useRewards}
+          onClick={() => setUseRewards((previous) => !previous)}
+          className={`flex w-full items-center justify-between gap-4 text-left ${focusRing}`}
+        >
+          <span className="font-['Outfit'] text-sm font-medium text-[#2C2825]">
+            Pay {formatPrice(paymentAmount)} with rewards
+          </span>
+          <span
+            className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors ${
+              useRewards ? "bg-[#9B654B]" : "bg-[#BEB2A4]"
+            }`}
+          >
+            <span
+              className={`h-5 w-5 rounded-full bg-white transition-transform ${
+                useRewards ? "translate-x-5" : "translate-x-0"
+              }`}
+            />
+          </span>
+        </button>
+      ) : (
+        <p className="font-['Outfit'] text-sm leading-6 text-[#6F655B]">
+          {availableRewardBalance <= 0
+            ? "You don't have any rewards yet."
+            : hasValidPaymentAmount
+              ? `You need ${formatPrice(paymentAmount - availableRewardBalance)} more to cover this payment. You can use your rewards on a later payment.`
+              : "Enter a valid payment amount to use your rewards."}
+        </p>
+      )}
+    </div>
+  </div>
+)}
             </>
           )}
         </Section>
@@ -815,7 +902,7 @@ const handleSubmit = async () => {
         <button
           type="button"
           onClick={onBack}
-          disabled={isSubmitting}
+          disabled={isSubmitting || isSubmittingRewards}
           className={`border border-[#CDBFAE] px-8 py-4 font-['Outfit'] text-sm text-[#2C2825] transition-colors hover:border-[#2C2825] disabled:opacity-60 ${focusRing}`}
         >
           Back
@@ -827,7 +914,11 @@ const handleSubmit = async () => {
           disabled={cannotConfirm}
           className={`bg-[#2C2825] px-10 py-4 font-['Outfit'] text-sm font-medium text-[#F7F0E8] transition-colors hover:bg-[#51463D] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
         >
-          {isSubmitting ? "Submitting..." : "Confirm booking"}
+          {isSubmitting || isSubmittingRewards
+            ? "Submitting..."
+            : useRewards
+              ? "Confirm & use rewards"
+              : "Confirm booking"}
         </button>
       </div>
 

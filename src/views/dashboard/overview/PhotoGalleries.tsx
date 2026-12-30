@@ -58,7 +58,7 @@ interface PhotoGalleriesProps {
           {galleries.map((gallery) => (
             <Link
               key={gallery.id}
-              href={`/dashboard/galleries/${gallery.id}`}
+              href={`/dashboard/selections/${gallery.id}`}
               className="group overflow-hidden rounded-2xl border border-[#eee7df] bg-white transition hover:-translate-y-1 hover:shadow-md"
             >
               <div className="relative h-56 overflow-hidden bg-[#f5eee8]">

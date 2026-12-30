@@ -15,6 +15,7 @@ export interface StudioPricingAddon {
   description: string | null;
   price: number;
   isActive: boolean;
+  images:string[]
   sortOrder: number;
 }
 

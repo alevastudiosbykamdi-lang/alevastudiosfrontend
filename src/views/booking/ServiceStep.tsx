@@ -1,8 +1,8 @@
-
 import { formatPrice } from "@/lib/utils";
 import { StudioService } from "@/src/api/features/services";
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 
 type ServiceStepProps = {
   service: StudioService;
@@ -25,6 +25,8 @@ const ServiceStep = ({
   onPricingAddonToggle,
   onContinue,
 }: ServiceStepProps) => {
+  const [viewingAddonId, setViewingAddonId] = useState("");
+
   const pricingOptions = (service.pricingOptions ?? [])
     .filter((option) => option.isActive)
     .sort((a, b) => a.sortOrder - b.sortOrder);
@@ -59,6 +61,10 @@ const ServiceStep = ({
         .map((addon) => [addon.id, addon])
     ).values()
   ).sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const viewingAddon = availableAddons.find(
+    (addon) => addon.id === viewingAddonId
+  );
 
   const addonTotal = availableAddons
     .filter((addon) => selectedPricingAddonIds.includes(addon.id))
@@ -295,6 +301,15 @@ const ServiceStep = ({
                             {addon.description}
                           </p>
                         )}
+                        {addon.images?.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setViewingAddonId(addon.id)}
+                            className="mt-2 font-['Outfit'] text-xs text-[#2C2825] underline underline-offset-2"
+                          >
+                            View images
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -338,6 +353,56 @@ const ServiceStep = ({
       >
         Continue
       </button>
+
+      {viewingAddon && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setViewingAddonId("")}
+          onKeyDown={(e) => e.key === "Escape" && setViewingAddonId("")}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={viewingAddon.name}
+            className="max-h-[80vh] w-full max-w-md overflow-y-auto bg-[#F7F0E8] p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h3 className="font-['Fraunces'] text-lg italic text-[#2C2825]">
+                {viewingAddon.name}
+              </h3>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setViewingAddonId("")}
+                aria-label="Close"
+                className="text-xl text-[#2C2825]"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {viewingAddon.images?.map((image, index) => (
+                <div
+                  key={image}
+                  // key={image.url}
+                  className="relative aspect-square bg-[#DDD4C5]"
+                >
+                  <Image
+                    src={image}
+                    // src={image.url}
+                    alt={`${viewingAddon.name} ${index + 1}`}
+                    fill
+                    sizes="200px"
+                    className="object-cover"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

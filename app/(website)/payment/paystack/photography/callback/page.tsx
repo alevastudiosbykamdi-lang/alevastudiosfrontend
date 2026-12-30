@@ -1,6 +1,7 @@
+
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -23,6 +24,12 @@ function PhotographyCallbackContent() {
     enabled: Boolean(reference),
     retry: false,
   });
+
+  useEffect(() => {
+    if (verification.data?.paymentStatus === "paid") {
+      localStorage.removeItem("studio-booking");
+    }
+  }, [verification.data?.paymentStatus]);
 
   if (!reference) {
     return (

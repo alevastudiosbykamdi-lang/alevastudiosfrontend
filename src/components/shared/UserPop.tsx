@@ -3,7 +3,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/src/components/ui/popover";
-import { CircleUser, LogIn, RotateCcwClock, ShoppingBag, User, UserPen } from "lucide-react";
+import {
+  CircleUser,
+  LogIn,
+  RotateCcwClock,
+  User,
+  UserPen,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -21,41 +27,55 @@ const UserPop = ({ scrolled }: isScrolled) => {
   const { isAuthenticated: authenticated } = useAuth();
   const [openCheckoutModal, setOpenCheckoutModal] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [referralCode, setReferralCode] = useState<string | undefined>();
   const queryClient = useQueryClient();
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+
+    const code = params.get("ref");
+    if (code) {
+      setReferralCode(code);
+    }
+
     if (params.get("auth") !== "login") return;
+
     setOpenCheckoutModal(true);
     params.delete("auth");
+
     const query = params.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+    );
   }, []);
 
   const { data, isLoading } = useGetAuth(authenticated);
 
-  //   const handleLogin = async () => {
-  //     authenticated
-  //       ? (window.location.href = window.location.pathname)
-  //       : setOpenCheckoutModal(true);
-  //   };
   const handleLogout = async () => {
     if (loggingOut) return;
+
     setLoggingOut(true);
+
     try {
       await logoutSession();
       queryClient.clear();
       window.location.href = "/?auth=login";
     } catch {
-      toast.error("We couldn't sign you out. Please check your connection and try again.");
+      toast.error(
+        "We couldn't sign you out. Please check your connection and try again.",
+      );
       setLoggingOut(false);
     }
   };
+
   return (
     <>
       <Popover>
         <PopoverTrigger className="cursor-pointer">
-          <CircleUser size={20} color={scrolled ? "black":"white"} />
+          <CircleUser size={20} color={scrolled ? "black" : "white"} />
         </PopoverTrigger>
 
         <PopoverContent
@@ -65,7 +85,6 @@ const UserPop = ({ scrolled }: isScrolled) => {
         >
           {authenticated ? (
             <div>
-              {/* User */}
               <div className="border-b px-5 py-5">
                 <div className="flex items-center gap-3">
                   <div className="flex h-11 w-11 items-center justify-center rounded-full bg-black text-white">
@@ -84,9 +103,7 @@ const UserPop = ({ scrolled }: isScrolled) => {
                 </div>
               </div>
 
-              {/* Actions */}
               <div className="p-2">
-             
                 <button
                   onClick={() => (window.location.href = "/history")}
                   className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-sm text-gray-700 transition hover:bg-gray-100"
@@ -94,14 +111,20 @@ const UserPop = ({ scrolled }: isScrolled) => {
                   <RotateCcwClock size={18} />
                   History
                 </button>
+
                 <Link
-                  href={"/profile"}
+                  href="/profile"
                   className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-sm text-gray-700 transition hover:bg-gray-100"
                 >
                   <UserPen size={18} />
                   Profile
                 </Link>
-                <button onClick={handleLogout} disabled={loggingOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-sm text-red-500 transition hover:bg-red-50">
+
+                <button
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-sm text-red-500 transition hover:bg-red-50"
+                >
                   <LogIn size={18} />
                   {loggingOut ? "Signing out..." : "Logout"}
                 </button>
@@ -133,6 +156,7 @@ const UserPop = ({ scrolled }: isScrolled) => {
       <LoginModal
         open={openCheckoutModal}
         onOpenChange={setOpenCheckoutModal}
+        referralCode={referralCode}
       />
     </>
   );

@@ -1,15 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { useCustomizations } from "@/src/api/features/home";
 import Container from "@/src/components/shared/Container";
+import { Polaroid, Reveal } from "./helpers";
 
-/*
-  Palette: cream #F7F0E8 · sand #EDE3D6 · tan #DDD4C5
-  ink #2C2825 · gold #B89562 · deep gold #A17C4D · muted #7B6B52
-*/
 
 const values = [
   {
@@ -57,110 +53,8 @@ const marquee = [
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89562]";
 
-/* ---------- helpers ---------- */
 
-const useInView = <T extends HTMLElement>(threshold = 0.2) => {
-  const ref = useRef<T>(null);
-  const [inView, setInView] = useState(false);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          io.disconnect();
-        }
-      },
-      { threshold }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [threshold]);
-
-  return [ref, inView] as const;
-};
-
-const Reveal = ({
-  children,
-  delay = 0,
-  className = "",
-}: {
-  children: ReactNode;
-  delay?: number;
-  className?: string;
-}) => {
-  const [ref, inView] = useInView<HTMLDivElement>(0.15);
-  return (
-    <div
-      ref={ref}
-      style={{ transitionDelay: `${delay}ms` }}
-      className={`transition-all duration-700 ease-out motion-reduce:transition-none ${
-        inView
-          ? "translate-y-0 opacity-100"
-          : "translate-y-5 opacity-0 motion-reduce:translate-y-0 motion-reduce:opacity-100"
-      } ${className}`}
-    >
-      {children}
-    </div>
-  );
-};
-
-// const SpinningBadge = () => (
-//   <div className="relative flex h-28 w-28 items-center justify-center rounded-full bg-[#B89562] shadow-[0_8px_24px_-8px_rgba(44,40,37,0.35)] md:h-32 md:w-32">
-//     <svg
-//       viewBox="0 0 100 100"
-//       className="absolute h-full w-full animate-[spin_16s_linear_infinite] motion-reduce:animate-none"
-//       aria-hidden
-//     >
-//       <defs>
-//         <path
-//           id="badge-circle"
-//           d="M50,50 m-36,0 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0"
-//         />
-//       </defs>
-//       <text className="fill-[#2C2825] text-[9.5px] font-semibold uppercase tracking-[0.22em]">
-//         <textPath href="#badge-circle">
-//           now booking ✦ now booking ✦ now booking ✦
-//         </textPath>
-//       </text>
-//     </svg>
-//     <span className="relative text-2xl text-[#2C2825]" aria-hidden>
-//       ✺
-//     </span>
-//   </div>
-// );
-
-const Polaroid = ({
-  src,
-  alt,
-  caption,
-  className = "",
-}: {
-  src: string;
-  alt: string;
-  caption: string;
-  className?: string;
-}) => (
-  <figure
-    className={`bg-[#FBF7F1] p-3 pb-4 shadow-[0_18px_40px_-18px_rgba(44,40,37,0.35)] transition-transform duration-500 ease-out motion-reduce:transition-none ${className}`}
-  >
-    <div className="aspect-[4/5] overflow-hidden bg-[#DDD4C5]">
-      <img
-        src={src}
-        alt={alt}
-        className="h-full w-full object-cover"
-        decoding="async"
-      />
-    </div>
-    <figcaption className="mt-3 text-center font-serif text-sm italic text-[#2C2825]">
-      {caption}
-    </figcaption>
-  </figure>
-);
-
-/* ---------- page ---------- */
 
 const About = () => {
   const { data: customizations, isLoading, isError } = useCustomizations();
@@ -245,9 +139,6 @@ const About = () => {
               caption="hi, that's me ✦"
               className="absolute bottom-0 right-0 w-[62%] rotate-6 hover:rotate-3"
             />
-            {/* <div className="absolute -top-4 right-0 sm:-right-4">
-              <SpinningBadge />
-            </div> */}
           </div>
         </Container>
       </section>
@@ -392,7 +283,6 @@ const About = () => {
         </Container>
       </section>
 
-      {/* CTA */}
       <section className="bg-[#2C2825] px-6 py-24 text-center md:py-32">
         <Reveal>
           <h2 className="mx-auto mb-10 max-w-3xl text-balance font-serif text-[clamp(2.25rem,5vw,4rem)] font-light leading-[1.1] text-[#F7F0E8]">

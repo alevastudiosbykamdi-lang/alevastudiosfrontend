@@ -1,15 +1,15 @@
+
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/src/providers/query-provider";
+import { logout } from "@/lib/auth-storage";
 import {
   Menu,
   X,
   LayoutDashboard,
-  CalendarDays,
   Images,
   GalleryVertical,
   UserRound,
@@ -18,68 +18,33 @@ import {
   Sparkles,
   Video,
   Package,
+  LogOut,
 } from "lucide-react";
 
 const navigationSections = [
   {
     title: null,
-    items: [
-      {
-        href: "/dashboard",
-        label: "My overview",
-        icon: LayoutDashboard,
-      },
-    ],
+    items: [{ href: "/dashboard", label: "My overview", icon: LayoutDashboard }],
   },
   {
     title: "Photography",
     items: [
-      {
-        href: "/dashboard/bookings",
-        label: "Photography bookings",
-        icon: Camera,
-      },
-      {
-        href: "/dashboard/selections",
-        label: "My photo selections",
-        icon: Images,
-      },
-      {
-        href: "/dashboard/edits",
-        label: "My final galleries",
-        icon: GalleryVertical,
-      },
+      { href: "/dashboard/bookings", label: "Photography bookings", icon: Camera },
+      { href: "/dashboard/selections", label: "My photo selections", icon: Images },
+      { href: "/dashboard/edits", label: "My final galleries", icon: GalleryVertical },
     ],
   },
   {
     title: "Other services",
     items: [
-      {
-        href: "/dashboard/makeup",
-        label: "Makeup bookings",
-        icon: Sparkles,
-      },
-      {
-        href: "/dashboard/videography",
-        label: "Videography bookings",
-        icon: Video,
-      },
-      {
-        href: "/dashboard/rentals",
-        label: "Rental bookings",
-        icon: Package,
-      },
+      { href: "/dashboard/makeup", label: "Makeup bookings", icon: Sparkles },
+      { href: "/dashboard/videography", label: "Videography bookings", icon: Video },
+      { href: "/dashboard/rentals", label: "Rental bookings", icon: Package },
     ],
   },
   {
     title: null,
-    items: [
-      {
-        href: "/dashboard/profile",
-        label: "My profile",
-        icon: UserRound,
-      },
-    ],
+    items: [{ href: "/dashboard/profile", label: "My profile", icon: UserRound }],
   },
 ];
 
@@ -98,11 +63,23 @@ export default function DashboardLayout({
   }, [pathname]);
 
   useEffect(() => {
-    if (!isInitializing && !isAuthenticated) router.replace("/?auth=login");
+    if (!isInitializing && !isAuthenticated) {
+      router.replace("/?auth=login");
+    }
   }, [isAuthenticated, isInitializing, router]);
 
+  const handleLogout = async () => {
+    await logout();
+    router.replace("/?auth=login");
+  };
+
   if (isInitializing || !isAuthenticated) {
-    return <div className="min-h-screen bg-[#f7f0e8]" aria-busy="true" />;
+    return (
+      <div
+        className="min-h-screen bg-[#f7f0e8]"
+        aria-busy="true"
+      />
+    );
   }
 
   return (
@@ -156,13 +133,15 @@ export default function DashboardLayout({
             <X size={20} />
           </button>
         </div>
- <Link
-            href="/"
-            className="mt-4 inline-block flex gap-1 items-center font-bold text-[10px] uppercase tracking-wider text-[#c89f72]"
-          >
-        <span className="flex items-center gap-1">   <ArrowLeft size={12}/> Return to website</span>
-          </Link>
-        {/* Navigation */}
+
+        <Link
+          href="/"
+          className="mt-4 inline-block flex items-center gap-1 font-bold text-[10px] uppercase tracking-wider text-[#c89f72]"
+        >
+          <ArrowLeft size={12} />
+          Return to website
+        </Link>
+
         <nav className="mt-8 flex-1 space-y-6 overflow-y-auto pr-1">
           {navigationSections.map((section, sectionIndex) => (
             <div key={section.title ?? sectionIndex}>
@@ -200,13 +179,28 @@ export default function DashboardLayout({
         </nav>
 
         {/* Client account */}
-        <div className="border-t border-white/10 pt-5">
-          <p className="text-xs">Client account</p>
-          <p className="mt-1 text-[9px] text-white/40">
-            Manage your Aleva experience
-          </p>
+        <div className="mt-6 border-t border-white/10 pt-5">
+          <div className="mb-4 px-1">
+            <p className="text-xs font-medium text-white">
+              Client account
+            </p>
 
-         
+            <p className="mt-1 text-[9px] text-white/40">
+              Manage your Aleva experience
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="group flex w-full items-center gap-3 border border-transparent px-4 py-3 text-xs text-white/55 transition hover:border-red-400/20 hover:bg-red-400/10 hover:text-red-300"
+          >
+            <LogOut
+              size={16}
+              className="transition-transform group-hover:-translate-x-0.5"
+            />
+            Log out
+          </button>
         </div>
       </aside>
 
