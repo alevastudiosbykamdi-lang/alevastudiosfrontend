@@ -1,19 +1,12 @@
-
-import type {
-  UnavailableDate,
-  UnavailableHour,
-} from "@/src/api/features/availability";
+import { useStudioAvailability } from "@/src/api/features/availability";
 
 type DateTimeStepProps = {
   days: (Date | null)[];
   monthName: string;
   selectedDate: Date | null;
   selectedTime: string | null;
-  unavailableHours?: UnavailableHour[];
-  unavailableDates?: UnavailableDate[];
   makeupDurationMinutes: number;
-  isLoading: boolean;
-  isError: boolean;
+  serviceDurationMinutes: number | null;
   onSelectDate: (date: Date) => void;
   onSelectTime: (time: string) => void;
   onPreviousMonth: () => void;
@@ -60,12 +53,14 @@ const formatTime = (time: string) => {
 
 // Monday–Saturday: 09:00–19:00
 // Sunday: 13:00–19:00
-const getOperatingHours = (date: Date) => {
+// Only start times that let the session finish by closing time are listed.
+const getOperatingHours = (date: Date, durationMinutes: number) => {
   const startHour = date.getDay() === 0 ? 13 : 9;
-  const endHour = 19;
+  const closingHour = 19;
+  const lastStartHour = closingHour - Math.ceil(durationMinutes / 60);
 
   return Array.from(
-    { length: endHour - startHour },
+    { length: Math.max(0, lastStartHour - startHour + 1) },
     (_, index) => {
       const hour = startHour + index;
 
@@ -82,11 +77,8 @@ const DateTimeStep = ({
   monthName,
   selectedDate,
   selectedTime,
-  unavailableHours = [],
-  unavailableDates = [],
   makeupDurationMinutes,
-  isLoading,
-  isError,
+  serviceDurationMinutes,
   onSelectDate,
   onSelectTime,
   onPreviousMonth,
@@ -94,6 +86,19 @@ const DateTimeStep = ({
   onBack,
   onContinue,
 }: DateTimeStepProps) => {
+  // Fetch availability for the month shown in the calendar.
+  const monthDays = days.filter((day): day is Date => day !== null);
+  const from = monthDays.length ? formatDateKey(monthDays[0]) : "";
+  const to = monthDays.length
+    ? formatDateKey(monthDays[monthDays.length - 1])
+    : "";
+
+  const { data, isLoading, isError, error, isFetching, refetch } =
+    useStudioAvailability(from, to);
+
+  const unavailableHours = data?.unavailableHours ?? [];
+  const unavailableDates = data?.unavailableDates ?? [];
+
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -102,20 +107,34 @@ const DateTimeStep = ({
     : null;
 
   const isHourUnavailable = (dateKey: string, startTime: string) => {
-    return unavailableHours.some(
-      (item) =>
-        item.date === dateKey &&
-        item.startTime === startTime,
-    );
+    // Times that have already started cannot be booked.
+    if (new Date(`${dateKey}T${startTime}:00`) <= new Date()) return true;
+
+    // Like the backend, check every hour the session would cover.
+    const [hour, minute] = startTime.split(":").map(Number);
+    const endMinute = hour * 60 + minute + (serviceDurationMinutes ?? 60);
+
+    return unavailableHours.some((item) => {
+      const fullHour = Number(item.startTime.slice(0, 2));
+
+      return (
+        item.date.slice(0, 10) === dateKey &&
+        fullHour >= hour &&
+        fullHour < Math.ceil(endMinute / 60)
+      );
+    });
   };
 
+  const blockedDate = unavailableDates.find(
+    (item) => item.date.slice(0, 10) === selectedDateKey,
+  );
+
   const selectedDateHours = selectedDate
-    ? getOperatingHours(selectedDate).map((hour) => ({
+    ? getOperatingHours(selectedDate, serviceDurationMinutes ?? 60).map((hour) => ({
         ...hour,
-        isUnavailable: isHourUnavailable(
-          selectedDateKey!,
-          hour.startTime,
-        ),
+        isUnavailable:
+          !!blockedDate ||
+          isHourUnavailable(selectedDateKey!, hour.startTime),
       }))
     : [];
 
@@ -147,14 +166,14 @@ const DateTimeStep = ({
     const isPast = dateWithoutTime < today;
 
     const isBlocked = unavailableDates.some(
-      (item) => item.date === dateKey,
+      (item) => item.date.slice(0, 10) === dateKey,
     );
 
     if (isPast || isBlocked || isLoading || isError) {
       return false;
     }
 
-    const hours = getOperatingHours(date);
+    const hours = getOperatingHours(date, serviceDurationMinutes ?? 60);
 
     const hasAvailableHours = hours.some(
       (hour) => !isHourUnavailable(dateKey, hour.startTime),
@@ -168,6 +187,27 @@ const DateTimeStep = ({
       <h2 className="mb-8 font-['Fraunces'] text-[26px] font-light italic text-[#2C2825]">
         Pick your date & time
       </h2>
+
+      {isError && (
+        <div
+          role="alert"
+          className="mb-8 border border-red-200 bg-red-50 p-4 font-['Outfit'] text-sm text-red-700"
+        >
+          <p>
+            {error instanceof Error
+              ? error.message
+              : "Could not load availability."}
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="mt-2 underline underline-offset-2 disabled:opacity-50"
+          >
+            {isFetching ? "Retrying..." : "Try again"}
+          </button>
+        </div>
+      )}
 
       {makeupDurationMinutes > 0 && (
         <div className="mb-8 border-2 border-[#7B6B52] bg-[#EDE3D6] p-5">
@@ -290,10 +330,23 @@ const DateTimeStep = ({
                 </p>
               ) : (
                 <>
+                  {selectedTime &&
+                    !selectedTimeIsAvailable &&
+                    hasAvailableSelectedHours && (
+                      <p
+                        role="alert"
+                        className="mb-4 border border-red-200 bg-red-50 p-4 font-['Outfit'] text-sm text-red-700"
+                      >
+                        {formatTime(selectedTime)} is no longer available.
+                        Please choose another time.
+                      </p>
+                    )}
+
                   {!hasAvailableSelectedHours && (
                     <p className="mb-4 border border-red-200 bg-red-50 p-4 font-['Outfit'] text-sm leading-relaxed text-red-700">
-                      Sorry, all booking hours for this date are fully
-                      booked. Please select another date.
+                      {blockedDate?.notes ??
+                        "Sorry, this date has no available times."}{" "}
+                      Please select another date.
                     </p>
                   )}
 

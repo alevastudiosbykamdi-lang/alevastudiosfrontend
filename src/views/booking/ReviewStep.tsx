@@ -229,38 +229,36 @@ const ReviewStep = ({
   const hasUnresolvedPricing =
     !pricingLoading && (!selectedPricingOption || !selectedPackage);
 
+  // Selected makeup can arrive after the package, which changes the total.
+  const makeupReady = selectedMakeupServices.length >= makeupIds.length;
+
+  // Keep the highlighted option and the actual payment amount in step.
   useEffect(() => {
+    if (minimumDeposit === null || total <= 0 || !makeupReady) return;
+
+    // Never overwrite what the user is typing.
+    if (paymentOption === "custom") return;
+
     if (
       paymentAmount === null ||
-      minimumDeposit === null ||
-      !Number.isFinite(paymentAmount)
+      paymentAmount < minimumDeposit ||
+      paymentAmount > total
     ) {
-      return;
-    }
-
-    if (paymentAmount >= total) {
+      setPaymentOption("deposit");
+      onPaymentAmountChange(minimumDeposit);
+    } else if (paymentAmount === total) {
       setPaymentOption("full");
     } else if (paymentAmount > minimumDeposit) {
       setPaymentOption("custom");
-    } else if (paymentOption !== "custom") {
+    } else {
       setPaymentOption("deposit");
-    }
-  }, [paymentAmount, minimumDeposit, total]);
-
-  useEffect(() => {
-    if (
-      paymentAmount === null &&
-      minimumDeposit !== null &&
-      total > 0 &&
-      !hasUnpricedMakeup
-    ) {
-      onPaymentAmountChange(minimumDeposit);
     }
   }, [
     paymentAmount,
+    paymentOption,
     minimumDeposit,
     total,
-    hasUnpricedMakeup,
+    makeupReady,
     onPaymentAmountChange,
   ]);
 

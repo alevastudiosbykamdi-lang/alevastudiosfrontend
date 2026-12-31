@@ -1,19 +1,17 @@
-
 "use client";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { X, Clock3, Plus } from "lucide-react";
+import { X } from "lucide-react";
 import { ServicesProps } from "./Index";
 import { formatPrice } from "@/lib/utils";
 import Container from "@/src/components/shared/Container";
-import { useMakeupServices } from "@/src/api/features/makeup";
-import type { MakeupService } from "@/src/api/features/makeup";
 import type { StudioService } from "@/src/api/features/services";
 
 import {
   useGetSharedServices,
   SharedService,
+  SharedServiceType,
 } from "@/src/api/features/shared-service";
 
 import {
@@ -29,6 +27,12 @@ const tabs = [
   { label: "Videography", value: "videography" },
   { label: "Rentals", value: "rentals" },
 ];
+
+const typeLabels: Record<SharedServiceType, string> = {
+  makeup: "Makeup",
+  videography: "Videography",
+  rentals: "Rentals",
+};
 
 const pricingUnitLabels: Record<string, string> = {
   person: "per person",
@@ -60,6 +64,11 @@ const formatDuration = (minutes: number | null) => {
 
   return `${minutes} mins`;
 };
+
+const activeSorted = (items: SharedService[]) =>
+  items
+    .filter((service) => service.isActive)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
 
 /* Shared card */
 const ServiceCard = ({
@@ -108,52 +117,40 @@ const ServiceCard = ({
 
 const Services = ({ services }: ServicesProps) => {
   const [selected, setSelected] = useState<StudioService | null>(null);
-  const [selectedMakeup, setSelectedMakeup] =
-    useState<MakeupService | null>(null);
-  const [selectedShared, setSelectedShared] =
-    useState<SharedService | null>(null);
+  const [selectedShared, setSelectedShared] = useState<{
+    service: SharedService;
+    type: SharedServiceType;
+  } | null>(null);
+  const [activeImage, setActiveImage] = useState(0);
 
-  const { data, isLoading: makeupLoading } = useMakeupServices();
+  const { data: makeupData = [], isLoading: makeupLoading } =
+    useGetSharedServices("makeup");
 
-  const {
-    data: videographyData = [],
-    isLoading: videographyLoading,
-  } = useGetSharedServices("videography");
+  const { data: videographyData = [], isLoading: videographyLoading } =
+    useGetSharedServices("videography");
 
-  const {
-    data: rentalsData = [],
-    isLoading: rentalsLoading,
-  } = useGetSharedServices("rentals");
+  const { data: rentalsData = [], isLoading: rentalsLoading } =
+    useGetSharedServices("rentals");
 
   const makeupServices = useMemo(
-    () =>
-      (data ?? [])
-        .filter((m) => m.isActive)
-        .sort((a, b) => a.sortOrder - b.sortOrder),
-    [data]
+    () => activeSorted(makeupData),
+    [makeupData]
   );
 
   const videographyServices = useMemo(
-    () =>
-      videographyData
-        .filter((service) => service.isActive)
-        .sort((a, b) => a.sortOrder - b.sortOrder),
+    () => activeSorted(videographyData),
     [videographyData]
   );
 
   const rentalServices = useMemo(
-    () =>
-      rentalsData
-        .filter((service) => service.isActive)
-        .sort((a, b) => a.sortOrder - b.sortOrder),
+    () => activeSorted(rentalsData),
     [rentalsData]
   );
 
-  const modalOpen = Boolean(selected || selectedMakeup || selectedShared);
+  const modalOpen = Boolean(selected || selectedShared);
 
   const closeAll = () => {
     setSelected(null);
-    setSelectedMakeup(null);
     setSelectedShared(null);
   };
 
@@ -192,51 +189,38 @@ const Services = ({ services }: ServicesProps) => {
       ].filter(Boolean) as { label: string; value: string }[])
     : [];
 
-  const makeupDetails = selectedMakeup
-    ? ([
-        selectedMakeup.startingPrice != null && {
-          label: "Starting from",
-          value: formatPrice(selectedMakeup.startingPrice),
-        },
-        selectedMakeup.durationMinutes != null && {
-          label: "Duration",
-          value: `${selectedMakeup.durationMinutes} minutes`,
-        },
-      ].filter(Boolean) as { label: string; value: string }[])
-    : [];
+  const shared = selectedShared?.service;
+  const sharedType = selectedShared?.type;
 
-  const sharedType = selectedShared?.serviceType;
-
-  const sharedBookingLink = selectedShared
-    ? `/shared-service/${sharedType}/${selectedShared.slug}`
+  const sharedBookingLink = shared
+    ? `/shared-service/${sharedType}/${shared.slug}`
     : "#";
 
-  const sharedDetails = selectedShared
-    ? [
+  const sharedDetails = shared
+    ? ([
         {
           label: "Starting price",
-          value: formatCurrency(selectedShared.startingPrice),
+          value: formatCurrency(shared.startingPrice),
         },
-        selectedShared.pricingUnit &&
-          pricingUnitLabels[selectedShared.pricingUnit]
+        shared.pricingUnit && pricingUnitLabels[shared.pricingUnit]
           ? {
               label: "Pricing",
-              value: pricingUnitLabels[selectedShared.pricingUnit],
+              value: pricingUnitLabels[shared.pricingUnit],
             }
           : null,
-        selectedShared.durationMinutes != null
+        shared.durationMinutes != null
           ? {
               label: "Duration",
-              value: formatDuration(selectedShared.durationMinutes) ?? "",
+              value: formatDuration(shared.durationMinutes) ?? "",
             }
           : null,
-      ].filter(Boolean) as { label: string; value: string }[]
+      ].filter(Boolean) as { label: string; value: string }[])
     : [];
 
   const renderSharedServices = (
     items: SharedService[],
     loading: boolean,
-    title: string
+    type: SharedServiceType
   ) => {
     if (loading) {
       return (
@@ -252,7 +236,7 @@ const Services = ({ services }: ServicesProps) => {
     }
 
     if (items.length === 0) {
-      return <ComingSoon title={title} />;
+      return <ComingSoon title={typeLabels[type]} />;
     }
 
     return (
@@ -262,7 +246,10 @@ const Services = ({ services }: ServicesProps) => {
             key={svc.id}
             name={svc.name}
             image={svc.images?.[0]}
-            onClick={() => setSelectedShared(svc)}
+            onClick={() => {
+              setActiveImage(0);
+              setSelectedShared({ service: svc, type });
+            }}
           />
         ))}
       </div>
@@ -321,29 +308,7 @@ const Services = ({ services }: ServicesProps) => {
 
           {/* MAKEUP */}
           <TabsContent value="makeup" className="svc-fade mt-0">
-            {makeupLoading ? (
-              <div className="grid grid-cols-2 md:grid-cols-3">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="aspect-[3/4] animate-pulse bg-[#DDD4C5]"
-                  />
-                ))}
-              </div>
-            ) : makeupServices.length === 0 ? (
-              <ComingSoon title="Makeup" />
-            ) : (
-              <div className="grid grid-cols-2 md:grid-cols-3">
-                {makeupServices.map((svc) => (
-                  <ServiceCard
-                    key={svc.id}
-                    name={svc.name}
-                    image={svc.images[0]}
-                    onClick={() => setSelectedMakeup(svc)}
-                  />
-                ))}
-              </div>
-            )}
+            {renderSharedServices(makeupServices, makeupLoading, "makeup")}
           </TabsContent>
 
           {/* VIDEOGRAPHY */}
@@ -351,17 +316,13 @@ const Services = ({ services }: ServicesProps) => {
             {renderSharedServices(
               videographyServices,
               videographyLoading,
-              "Videography"
+              "videography"
             )}
           </TabsContent>
 
           {/* RENTALS */}
           <TabsContent value="rentals" className="svc-fade mt-0">
-            {renderSharedServices(
-              rentalServices,
-              rentalsLoading,
-              "Rentals"
-            )}
+            {renderSharedServices(rentalServices, rentalsLoading, "rentals")}
           </TabsContent>
         </Tabs>
 
@@ -465,15 +426,15 @@ const Services = ({ services }: ServicesProps) => {
                 href={`/booking?service=${selected.slug}`}
                 className="bg-[#2C2825] px-4 py-4 text-center font-sans text-[0.68rem] font-medium uppercase tracking-[0.16em] text-[#F7F0E8] transition-colors duration-200 hover:bg-[#A17C4D]"
               >
-                Book
+                Book this
               </Link>
             </div>
           </div>
         </div>
       )}
 
-      {/* MAKEUP MODAL */}
-      {selectedMakeup && (
+      {/* MAKEUP, VIDEOGRAPHY AND RENTALS MODAL */}
+      {shared && sharedType && (
         <div
           className="svc-fade fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={closeAll}
@@ -481,9 +442,9 @@ const Services = ({ services }: ServicesProps) => {
           <div
             role="dialog"
             aria-modal="true"
-            aria-labelledby="makeup-modal-title"
+            aria-labelledby="shared-service-modal-title"
             onClick={(e) => e.stopPropagation()}
-            className="svc-rise relative max-h-[92vh] w-full overflow-y-auto bg-[#F7F0E8] sm:max-w-3xl"
+            className="svc-rise relative flex max-h-[92vh] w-full flex-col overflow-hidden bg-[#F7F0E8] sm:max-w-3xl md:h-[620px] md:max-h-[88vh] md:flex-row"
           >
             <button
               type="button"
@@ -495,171 +456,128 @@ const Services = ({ services }: ServicesProps) => {
               <X size={20} />
             </button>
 
-            <div className="p-7 sm:p-10">
-              <p className="mb-3 font-sans text-[0.65rem] font-medium uppercase tracking-[0.2em] text-[#7B6B52]">
-                Makeup
-              </p>
+            {/* Image */}
+            {shared.images?.length > 0 && (
+              <div className="relative h-56 shrink-0 bg-[#DDD4C5] sm:h-72 md:h-full md:w-1/2">
+                <img
+                  src={shared.images[activeImage] ?? shared.images[0]}
+                  alt={shared.name}
+                  className="h-full w-full object-cover"
+                />
 
-              <h3
-                id="makeup-modal-title"
-                className="mb-4 pr-8 font-serif text-3xl font-light capitalize italic leading-tight text-[#2C2825] md:text-4xl"
-              >
-                {selectedMakeup.name}
-              </h3>
+                {shared.images.length > 1 && (
+                  <div className="absolute inset-x-0 bottom-0 flex gap-2 overflow-x-auto bg-gradient-to-t from-black/60 to-transparent p-3">
+                    {shared.images.map((src, i) => (
+                      <button
+                        key={`${shared.id}-${i}`}
+                        type="button"
+                        onClick={() => setActiveImage(i)}
+                        aria-label={`Show image ${i + 1}`}
+                        aria-pressed={i === activeImage}
+                        className={`h-14 w-11 shrink-0 overflow-hidden border-2 ${
+                          i === activeImage
+                            ? "border-white"
+                            : "border-transparent opacity-70"
+                        }`}
+                      >
+                        <img
+                          src={src}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
-              {selectedMakeup.description && (
-                <p className="mb-6 max-w-xl font-sans text-sm leading-7 text-[#4A4540]">
-                  {selectedMakeup.description}
+            {/* Content */}
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="flex-1 overflow-y-auto p-6 sm:p-8">
+                <p className="mb-3 font-sans text-[0.65rem] font-medium uppercase tracking-[0.2em] text-[#7B6B52]">
+                  {typeLabels[sharedType]}
                 </p>
-              )}
 
-              {makeupDetails.length > 0 && (
-                <dl className="flex flex-wrap gap-8">
-                  {makeupDetails.map((d) => (
-                    <div key={d.label}>
-                      <dt className="mb-1 font-sans text-[0.6rem] font-medium uppercase tracking-[0.16em] text-[#7B6B52]">
+                <h3
+                  id="shared-service-modal-title"
+                  className="mb-4 pr-8 font-serif text-3xl font-light capitalize italic leading-tight text-[#2C2825]"
+                >
+                  {shared.name}
+                </h3>
+
+                {shared.description && (
+                  <p className="mb-6 line-clamp-4 font-sans text-sm leading-7 text-[#4A4540]">
+                    {shared.description}
+                  </p>
+                )}
+
+                <dl className="divide-y divide-[#DDD4C5] border-y border-[#DDD4C5]">
+                  {sharedDetails.map((d) => (
+                    <div
+                      key={d.label}
+                      className="flex items-center justify-between gap-4 py-3.5"
+                    >
+                      <dt className="font-sans text-[0.62rem] font-medium uppercase tracking-[0.16em] text-[#7B6B52]">
                         {d.label}
                       </dt>
-                      <dd className="font-serif text-xl text-[#2C2825]">
+                      <dd className="font-serif text-lg text-[#2C2825]">
                         {d.value}
                       </dd>
                     </div>
                   ))}
                 </dl>
-              )}
-            </div>
 
-            {selectedMakeup.images.length > 0 && (
-              <div
-                className={`grid gap-1 px-1 pb-1 ${
-                  selectedMakeup.images.length === 1
-                    ? "grid-cols-1"
-                    : "grid-cols-2"
-                }`}
-              >
-                {selectedMakeup.images.map((src, i) => (
-                  <div
-                    key={`${selectedMakeup.id}-${i}`}
-                    className="aspect-[3/4] overflow-hidden bg-[#DDD4C5]"
-                  >
-                    <img
-                      src={src}
-                      alt={`${selectedMakeup.name} ${i + 1}`}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+                {shared.addons?.some((addon) => addon.isActive) && (
+                  <div className="mt-6">
+                    <h4 className="mb-4 font-serif text-xl text-[#2C2825]">
+                      Optional additions
+                    </h4>
 
-      {/* VIDEOGRAPHY AND RENTALS MODAL */}
-      {selectedShared && (
-        <div
-          className="svc-fade fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
-          onClick={closeAll}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="shared-service-modal-title"
-            onClick={(e) => e.stopPropagation()}
-            className="svc-rise relative max-h-[92vh] w-full overflow-y-auto bg-[#F7F0E8] sm:max-w-3xl"
-          >
-            <button
-              type="button"
-              autoFocus
-              onClick={closeAll}
-              aria-label="Close"
-              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center bg-[#F7F0E8]/90 text-[#2C2825] transition-opacity hover:opacity-60"
-            >
-              <X size={20} />
-            </button>
+                    <div className="space-y-4">
+                      {shared.addons
+                        .filter((addon) => addon.isActive)
+                        .map((addon) => (
+                          <div
+                            key={addon.id}
+                            className="flex items-start justify-between gap-4"
+                          >
+                            <div>
+                              <p className="font-sans text-sm font-medium text-[#2C2825]">
+                                {addon.name}
+                              </p>
 
-            <div className="p-7 sm:p-10">
-              <p className="mb-3 font-sans text-[0.65rem] font-medium uppercase tracking-[0.2em] text-[#7B6B52]">
-                {sharedType === "videography" ? "Videography" : "Rentals"}
-              </p>
+                              {addon.description && (
+                                <p className="mt-1 font-sans text-xs leading-5 text-[#7B6B52]">
+                                  {addon.description}
+                                </p>
+                              )}
+                            </div>
 
-              <h3
-                id="shared-service-modal-title"
-                className="mb-4 pr-8 font-serif text-3xl font-light capitalize italic leading-tight text-[#2C2825] md:text-4xl"
-              >
-                {selectedShared.name}
-              </h3>
-
-              {selectedShared.description && (
-                <p className="mb-6 max-w-xl font-sans text-sm leading-7 text-[#4A4540]">
-                  {selectedShared.description}
-                </p>
-              )}
-
-              <dl className="mb-6 divide-y divide-[#DDD4C5] border-y border-[#DDD4C5]">
-                {sharedDetails.map((d) => (
-                  <div
-                    key={d.label}
-                    className="flex items-center justify-between gap-4 py-3.5"
-                  >
-                    <dt className="font-sans text-[0.62rem] font-medium uppercase tracking-[0.16em] text-[#7B6B52]">
-                      {d.label}
-                    </dt>
-                    <dd className="font-serif text-lg text-[#2C2825]">
-                      {d.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-
-              {selectedShared.addons?.length > 0 && (
-                <div className="mb-6">
-                  <h4 className="mb-4 font-serif text-xl text-[#2C2825]">
-                    Optional additions
-                  </h4>
-
-                  <div className="space-y-4">
-                    {selectedShared.addons.map((addon) => (
-                      <div
-                        key={addon.id}
-                        className="flex items-start justify-between gap-4"
-                      >
-                        <div>
-                          <p className="font-sans text-sm font-medium text-[#2C2825]">
-                            {addon.name}
-                          </p>
-
-                          {addon.description && (
-                            <p className="mt-1 font-sans text-xs leading-5 text-[#7B6B52]">
-                              {addon.description}
+                            <p className="shrink-0 font-serif text-base text-[#2C2825]">
+                              {formatCurrency(addon.price)}
                             </p>
-                          )}
-                        </div>
-
-                        <p className="shrink-0 font-serif text-base text-[#2C2825]">
-                          {formatCurrency(addon.price)}
-                        </p>
-                      </div>
-                    ))}
+                          </div>
+                        ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
-              <div className="mt-8 grid grid-cols-2 gap-3">
+              {/* Buttons stay visible while the content scrolls */}
+              <div className="grid shrink-0 grid-cols-2 gap-3 border-t border-[#DDD4C5] p-4 sm:px-8">
                 <Link
                   href={sharedBookingLink}
-                  className="border border-[#2C2825] px-4 py-4 text-center font-sans text-[0.65rem] font-medium uppercase tracking-[0.12em] text-[#2C2825] transition-colors hover:bg-[#2C2825] hover:text-[#F7F0E8]"
+                  className="border border-[#2C2825] px-4 py-4 text-center font-sans text-[0.68rem] font-medium uppercase tracking-[0.16em] text-[#2C2825] transition-colors duration-200 hover:bg-[#2C2825] hover:text-[#F7F0E8]"
                 >
-                  Read more
+                  View details
                 </Link>
 
                 <Link
                   href={sharedBookingLink}
-                  className="bg-[#2C2825] px-4 py-4 text-center font-sans text-[0.65rem] font-medium uppercase tracking-[0.12em] text-[#F7F0E8] transition-colors hover:bg-[#A17C4D]"
+                  className="bg-[#2C2825] px-4 py-4 text-center font-sans text-[0.68rem] font-medium uppercase tracking-[0.16em] text-[#F7F0E8] transition-colors duration-200 hover:bg-[#A17C4D]"
                 >
-                  Book
+                  Book this
                 </Link>
               </div>
             </div>

@@ -136,7 +136,7 @@ export default function DashboardLayout({
 
         <Link
           href="/"
-          className="mt-4 inline-block flex items-center gap-1 font-bold text-[10px] uppercase tracking-wider text-[#c89f72]"
+          className="mt-4 flex items-center gap-1 font-bold text-[10px] uppercase tracking-wider text-[#c89f72]"
         >
           <ArrowLeft size={12} />
           Return to website

@@ -1,3 +1,4 @@
+
 import {
   Popover,
   PopoverContent,
@@ -8,7 +9,7 @@ import {
   LogIn,
   RotateCcwClock,
   User,
-  UserPen,
+  LayoutDashboard,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -113,11 +114,11 @@ const UserPop = ({ scrolled }: isScrolled) => {
                 </button>
 
                 <Link
-                  href="/profile"
+                  href="/dashboard"
                   className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-sm text-gray-700 transition hover:bg-gray-100"
                 >
-                  <UserPen size={18} />
-                  Profile
+                  <LayoutDashboard size={18} />
+                  Dashboard
                 </Link>
 
                 <button

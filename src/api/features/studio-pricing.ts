@@ -5,7 +5,10 @@ export interface StudioPricingInclusion {
   description: string | null;
   sortOrder: number;
 }
-
+export interface SharedServiceImage {
+  url: string;
+  publicId: string;
+}
 export interface StudioPricingAddon {
   id: string;
   serviceId: string;
@@ -15,7 +18,7 @@ export interface StudioPricingAddon {
   description: string | null;
   price: number;
   isActive: boolean;
-  images:string[]
+  images:SharedServiceImage[]
   sortOrder: number;
 }
 

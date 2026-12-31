@@ -279,9 +279,9 @@ const ServiceStep = ({
               </h3>
 
               <div className="mt-4 space-y-3">
-                {availableAddons.map((addon) => (
+                {availableAddons.map((addon,idx) => (
                   <label
-                    key={addon.id}
+                    key={idx}
                     className="flex cursor-pointer items-center justify-between gap-4 border border-[#E5DDD3] bg-white p-4"
                   >
                     <div className="flex items-start gap-3">
@@ -382,16 +382,16 @@ const ServiceStep = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3">
               {viewingAddon.images?.map((image, index) => (
                 <div
-                  key={image}
-                  // key={image.url}
+                  // key={image}
+                  key={image.url}
                   className="relative aspect-square bg-[#DDD4C5]"
                 >
                   <Image
-                    src={image}
-                    // src={image.url}
+                    // src={image}
+                    src={image.url}
                     alt={`${viewingAddon.name} ${index + 1}`}
                     fill
                     sizes="200px"

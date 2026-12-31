@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -22,7 +21,6 @@ import {
 } from "@/data/booking";
 
 import { useStudioService } from "@/src/api/features/services";
-import { useStudioAvailability } from "@/src/api/features/availability";
 import { useMakeupServices } from "@/src/api/features/makeup";
 import { createStudioBooking } from "@/src/api/features/booking";
 import { useQueryClient } from "@tanstack/react-query";
@@ -91,15 +89,6 @@ const Booking = () => {
   );
 
   const today = new Date();
-
-  const from = formatDateKey(new Date(calYear, calMonth, 1));
-  const to = formatDateKey(new Date(calYear, calMonth + 1, 0));
-
-  const {
-    data: availability,
-    isLoading: availabilityLoading,
-    isError: availabilityError,
-  } = useStudioAvailability(from, to);
 
   const days = buildDays(calYear, calMonth);
 
@@ -618,16 +607,13 @@ const Booking = () => {
             monthName={monthName}
             selectedDate={selectedDate}
             selectedTime={selectedTime}
-            unavailableHours={availability?.unavailableHours ?? []}
-            unavailableDates={availability?.unavailableDates ?? []}
             makeupDurationMinutes={makeupDurationMinutes}
-            isLoading={availabilityLoading}
-            isError={availabilityError}
             onSelectDate={(date) => {
               setSelectedDate(date);
               setSelectedTime(null);
             }}
             onSelectTime={setSelectedTime}
+            serviceDurationMinutes={service.durationMinutes}
             onPreviousMonth={() => changeMonth(-1)}
             onNextMonth={() => changeMonth(1)}
             onBack={() => updateStep(hasMoods ? 2 : 1)}

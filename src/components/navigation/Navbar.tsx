@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -47,6 +48,7 @@ const Navbar = () => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMenuOpen(false);
     };
+
     window.addEventListener("keydown", onKey);
 
     // If the screen grows into desktop size, close the drawer
@@ -54,6 +56,7 @@ const Navbar = () => {
     const onChange = (e: MediaQueryListEvent) => {
       if (e.matches) setMenuOpen(false);
     };
+
     mq.addEventListener("change", onChange);
 
     return () => {
@@ -89,6 +92,7 @@ const Navbar = () => {
           <div className="hidden lg:flex items-center gap-8 xl:gap-10">
             {links.map((l) => {
               const active = isActive(l.to);
+
               return (
                 <Link
                   key={l.to}
@@ -111,7 +115,9 @@ const Navbar = () => {
                 </Link>
               );
             })}
+
             <UserPop scrolled={scrolled} />
+
             {authenticated && (
               <Link
                 href="/dashboard"
@@ -123,8 +129,18 @@ const Navbar = () => {
             )}
           </div>
 
-          {/* Mobile + tablet: user pop + hamburger */}
-          <div className="flex items-center gap-4 lg:hidden">
+          {/* Mobile + tablet: Dashboard + user pop + hamburger */}
+          <div className="flex items-center gap-3 lg:hidden">
+            {authenticated && (
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-2 rounded-full bg-[#B89562] px-4 py-2.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-white shadow-md shadow-[#B89562]/20 transition-colors hover:bg-[#A17C4D]"
+              >
+                Dashboard
+                <span className="text-sm leading-none">↗</span>
+              </Link>
+            )}
+
             <UserPop scrolled={scrolled} />
 
             <button
@@ -185,18 +201,24 @@ const Navbar = () => {
         <nav className="flex flex-1 flex-col overflow-y-auto px-6 pt-4">
           {links.map((l, i) => {
             const active = isActive(l.to);
+
             return (
               <Link
                 key={l.to}
                 href={l.to}
                 aria-current={active ? "page" : undefined}
                 onClick={() => setMenuOpen(false)}
-                style={{ transitionDelay: menuOpen ? `${150 + i * 60}ms` : "0ms" }}
+                style={{
+                  transitionDelay: menuOpen ? `${150 + i * 60}ms` : "0ms",
+                }}
                 className={`flex items-center justify-between border-b border-[#2C2825]/10 py-4 font-serif text-[1.4rem] font-light italic transition-all duration-500 ${
-                  menuOpen ? "translate-x-0 opacity-100" : "translate-x-6 opacity-0"
+                  menuOpen
+                    ? "translate-x-0 opacity-100"
+                    : "translate-x-6 opacity-0"
                 } ${active ? "text-[#B89562]" : "text-[#2C2825]"}`}
               >
                 {l.label}
+
                 {active && (
                   <span className="h-1.5 w-1.5 rounded-full bg-[#B89562]" />
                 )}

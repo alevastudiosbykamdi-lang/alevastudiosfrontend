@@ -50,7 +50,10 @@ export interface SharedServiceAddon {
   createdAt: string;
   updatedAt: string;
 }
-
+export interface SharedServiceImage {
+  url: string;
+  publicId: string;
+}
 export interface SharedService {
   id: string;
   type: SharedServiceType;
