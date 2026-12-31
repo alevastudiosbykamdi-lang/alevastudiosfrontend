@@ -607,7 +607,7 @@ const SharedServicePaymentChoicePage = () => {
               </div>
             )}
 
-            {error && (
+            {/* {error && (
               <div
                 role="alert"
                 className="mt-6 flex items-start gap-3 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700"
@@ -626,7 +626,7 @@ const SharedServicePaymentChoicePage = () => {
                   </button>
                 </div>
               </div>
-            )}
+            )} */}
 
             <button
               type="button"

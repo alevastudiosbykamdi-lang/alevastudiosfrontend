@@ -73,7 +73,7 @@ const PaymentChoicePage = () => {
         makeupServiceIds: saved.selectedMakeup,
         bookingDate: saved.selectedDate,
         bookedStartTime: saved.selectedTime,
-        preferredLocation: saved.details.location.trim(),
+        preferredLocation:"studios address",
         numberOfPeople: Number(saved.details.people) || 1,
         email: saved.details.email.trim() || undefined,
         phoneNumber: saved.details.phoneNumber.trim() || undefined,

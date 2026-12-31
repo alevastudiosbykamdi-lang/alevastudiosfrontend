@@ -7,19 +7,15 @@ export interface UnavailableDate {
   notes: string | null;
 }
 
-export interface StudioAvailabilitySlot {
+export interface UnavailableHour {
   date: string;
   startTime: string;
   endTime: string;
-  capacity: number;
-  bookedCount: number;
-  remainingCapacity: number;
-  isAvailable: boolean;
 }
 
 export interface StudioAvailability {
   unavailableDates: UnavailableDate[];
-  slots: StudioAvailabilitySlot[];
+  unavailableHours: UnavailableHour[];
 }
 
 export const getStudioAvailability = (from: string, to: string) => {

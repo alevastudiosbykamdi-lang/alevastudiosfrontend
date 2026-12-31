@@ -1,7 +1,7 @@
 
 import type {
-  StudioAvailabilitySlot,
   UnavailableDate,
+  UnavailableHour,
 } from "@/src/api/features/availability";
 
 type DateTimeStepProps = {
@@ -9,8 +9,8 @@ type DateTimeStepProps = {
   monthName: string;
   selectedDate: Date | null;
   selectedTime: string | null;
-  slots: StudioAvailabilitySlot[];
-  unavailableDates: UnavailableDate[];
+  unavailableHours?: UnavailableHour[];
+  unavailableDates?: UnavailableDate[];
   makeupDurationMinutes: number;
   isLoading: boolean;
   isError: boolean;
@@ -45,13 +45,45 @@ const formatDuration = (minutes: number) => {
   return `${minutes} minutes`;
 };
 
+const formatTime = (time: string) => {
+  const [hours, minutes] = time.split(":").map(Number);
+
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+
+  return date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
+
+// Monday–Saturday: 09:00–19:00
+// Sunday: 13:00–19:00
+const getOperatingHours = (date: Date) => {
+  const startHour = date.getDay() === 0 ? 13 : 9;
+  const endHour = 19;
+
+  return Array.from(
+    { length: endHour - startHour },
+    (_, index) => {
+      const hour = startHour + index;
+
+      return {
+        startTime: `${String(hour).padStart(2, "0")}:00`,
+        endTime: `${String(hour + 1).padStart(2, "0")}:00`,
+      };
+    },
+  );
+};
+
 const DateTimeStep = ({
   days,
   monthName,
   selectedDate,
   selectedTime,
-  slots,
-  unavailableDates,
+  unavailableHours = [],
+  unavailableDates = [],
   makeupDurationMinutes,
   isLoading,
   isError,
@@ -69,35 +101,68 @@ const DateTimeStep = ({
     ? formatDateKey(selectedDate)
     : null;
 
-  const selectedDateSlots = slots.filter(
-    (slot) => slot.date === selectedDateKey && slot.isAvailable,
+  const isHourUnavailable = (dateKey: string, startTime: string) => {
+    return unavailableHours.some(
+      (item) =>
+        item.date === dateKey &&
+        item.startTime === startTime,
+    );
+  };
+
+  const selectedDateHours = selectedDate
+    ? getOperatingHours(selectedDate).map((hour) => ({
+        ...hour,
+        isUnavailable: isHourUnavailable(
+          selectedDateKey!,
+          hour.startTime,
+        ),
+      }))
+    : [];
+
+  const hasAvailableSelectedHours = selectedDateHours.some(
+    (hour) => !hour.isUnavailable,
   );
+
+  const selectedTimeIsAvailable =
+    !!selectedTime &&
+    selectedDateHours.some(
+      (hour) =>
+        hour.startTime === selectedTime &&
+        !hour.isUnavailable,
+    );
+
+  const canContinue =
+    !!selectedDate &&
+    selectedTimeIsAvailable &&
+    hasAvailableSelectedHours &&
+    !isLoading &&
+    !isError;
 
   const isDateAvailable = (date: Date) => {
     const dateKey = formatDateKey(date);
 
-    const isPast = date < today;
+    const dateWithoutTime = new Date(date);
+    dateWithoutTime.setHours(0, 0, 0, 0);
+
+    const isPast = dateWithoutTime < today;
+
     const isBlocked = unavailableDates.some(
       (item) => item.date === dateKey,
     );
-    const hasAvailableSlots = slots.some(
-      (slot) => slot.date === dateKey && slot.isAvailable,
+
+    if (isPast || isBlocked || isLoading || isError) {
+      return false;
+    }
+
+    const hours = getOperatingHours(date);
+
+    const hasAvailableHours = hours.some(
+      (hour) => !isHourUnavailable(dateKey, hour.startTime),
     );
 
-    return !isPast && !isBlocked && hasAvailableSlots;
+    return hasAvailableHours;
   };
-const formatTime = (time: string) => {
-  const [hours, minutes] = time.split(":").map(Number);
 
-  const date = new Date();
-  date.setHours(hours, minutes, 0, 0);
-
-  return date.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-};
   return (
     <div className="anim-fade-up">
       <h2 className="mb-8 font-['Fraunces'] text-[26px] font-light italic text-[#2C2825]">
@@ -167,7 +232,8 @@ const formatTime = (time: string) => {
                 return <div key={index} />;
               }
 
-              const available = !isLoading && !isError && isDateAvailable(day);
+              const available =
+                !isLoading && !isError && isDateAvailable(day);
 
               const isSelected =
                 selectedDate?.toDateString() === day.toDateString();
@@ -220,42 +286,52 @@ const formatTime = (time: string) => {
                 </p>
               ) : isError ? (
                 <p className="font-['Outfit'] text-sm text-red-600">
-                  Could not load available time slots. Please try again.
+                  Could not load time slots. Please try again.
                 </p>
-              ) : selectedDateSlots.length > 0 ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {slots
-                    .filter((slot) => slot.date === selectedDateKey)
-                    .map((slot) => {
-                      const isSelected = selectedTime === slot.startTime;
-
-                      return (
-                        <button
-                          key={slot.startTime}
-                          disabled={!slot.isAvailable}
-                          onClick={() => onSelectTime(slot.startTime)}
-                          className={`border px-3 py-3 font-['Outfit'] text-sm transition-all ${
-                            isSelected
-                              ? "border-[#2C2825] bg-[#2C2825] text-[#F7F0E8]"
-                              : slot.isAvailable
-                                ? "border-[#DDD4C5] bg-transparent text-[#2C2825] hover:bg-[#EDE3D6]"
-                                : "cursor-not-allowed border-[#DDD4C5] text-[#9E9180] opacity-40"
-                          }`}
-                        >
-                          {formatTime(slot.startTime)}
-                          {!slot.isAvailable && (
-                            <span className="ml-1 text-[10px]">
-                              Full
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                </div>
               ) : (
-                <p className="font-['Outfit'] text-sm text-[#9E9180]">
-                  No available time slots for this date.
-                </p>
+                <>
+                  {!hasAvailableSelectedHours && (
+                    <p className="mb-4 border border-red-200 bg-red-50 p-4 font-['Outfit'] text-sm leading-relaxed text-red-700">
+                      Sorry, all booking hours for this date are fully
+                      booked. Please select another date.
+                    </p>
+                  )}
+
+                  {selectedDateHours.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {selectedDateHours.map((hour) => {
+                        const isSelected =
+                          selectedTime === hour.startTime;
+
+                        return (
+                          <button
+                            key={hour.startTime}
+                            disabled={hour.isUnavailable}
+                            onClick={() => onSelectTime(hour.startTime)}
+                            className={`border px-3 py-3 font-['Outfit'] text-sm transition-all ${
+                              isSelected
+                                ? "border-[#2C2825] bg-[#2C2825] text-[#F7F0E8]"
+                                : hour.isUnavailable
+                                  ? "cursor-not-allowed border-[#DDD4C5] text-[#9E9180] opacity-40"
+                                  : "border-[#DDD4C5] bg-transparent text-[#2C2825] text-[#2C2825] hover:bg-[#EDE3D6]"
+                            }`}
+                          >
+                            {formatTime(hour.startTime)}
+                            {hour.isUnavailable && (
+                              <span className="ml-1 text-[10px]">
+                                Unavailable
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="font-['Outfit'] text-sm text-[#9E9180]">
+                      No time slots available for this date.
+                    </p>
+                  )}
+                </>
               )}
             </>
           )}
@@ -272,9 +348,9 @@ const formatTime = (time: string) => {
 
         <button
           onClick={onContinue}
-          disabled={!selectedDate || !selectedTime}
+          disabled={!canContinue}
           className={`px-10 py-3.5 font-['Outfit'] text-xs font-medium uppercase tracking-[0.16em] text-[#F7F0E8] ${
-            selectedDate && selectedTime
+            canContinue
               ? "cursor-pointer bg-[#2C2825]"
               : "cursor-not-allowed bg-[#DDD4C5]"
           }`}

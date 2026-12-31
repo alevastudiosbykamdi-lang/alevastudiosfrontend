@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -23,9 +24,7 @@ import {
 import { useStudioService } from "@/src/api/features/services";
 import { useStudioAvailability } from "@/src/api/features/availability";
 import { useMakeupServices } from "@/src/api/features/makeup";
-import {
-  createStudioBooking,
-} from "@/src/api/features/booking";
+import { createStudioBooking } from "@/src/api/features/booking";
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -399,7 +398,7 @@ const Booking = () => {
           bookedStartTime: saved.selectedTime,
           preferredLocation: saved.details.location.trim(),
           // numberOfPeople: Number(saved.details.people) ,
-          numberOfPeople: 1 ,
+          numberOfPeople: 1,
 
           email: saved.details.email.trim() || undefined,
           phoneNumber: saved.details.phoneNumber.trim() || undefined,
@@ -619,7 +618,7 @@ const Booking = () => {
             monthName={monthName}
             selectedDate={selectedDate}
             selectedTime={selectedTime}
-            slots={availability?.slots ?? []}
+            unavailableHours={availability?.unavailableHours ?? []}
             unavailableDates={availability?.unavailableDates ?? []}
             makeupDurationMinutes={makeupDurationMinutes}
             isLoading={availabilityLoading}
